@@ -44,8 +44,37 @@ export interface DeloadRecommendation {
  */
 export function evaluateSystemicFatigue(
   history: SavedSession[],
-  completedDays: CompletedDayLog[]
+  completedDays: CompletedDayLog[],
+  now: Date = new Date()
 ): DeloadRecommendation {
+  // 0. Verificar si el usuario ya tuvo un descanso pasivo prolongado (ej. enfermedad, viaje, semana libre)
+  const allTimestamps = [
+    ...completedDays.map(d => new Date(d.date).getTime()),
+    ...history.map(h => new Date(h.date).getTime()),
+  ].filter(t => !isNaN(t));
+
+  if (allTimestamps.length > 0) {
+    const mostRecentMs = Math.max(...allTimestamps);
+    const daysSinceLastWorkout = Math.floor((now.getTime() - mostRecentMs) / (24 * 60 * 60 * 1000));
+    if (daysSinceLastWorkout >= 6) {
+      return {
+        needsDeload: false,
+        severity: 'NONE',
+        reason: `Descanso pasivo detectado (${daysSinceLastWorkout} días sin entrenar): tu fatiga del SNC ya se disipó de forma natural. No necesitás semana de descarga; retomá de forma progresiva.`,
+        fatigueScore: Math.max(10, 22 - Math.min(12, daysSinceLastWorkout - 6)),
+        axialFatigueScore: 10,
+        systemicFailureRatio: 0,
+        prescription: {
+          setReductionPercent: 0,
+          targetRIR: 2,
+          recommendedDays: 0,
+          intensityStrategy: 'Retomar con RIR 2 las primeras 1–2 sesiones para readaptación',
+          axialReliefAction: 'No se requiere descarga: ya completaste una pausa regenerativa natural',
+        },
+      };
+    }
+  }
+
   // Caso historial insuficiente (< 6 días completados o < 12 registros de ejercicios)
   if (completedDays.length < 6 || history.length < 12) {
     return {
@@ -120,8 +149,8 @@ export function evaluateSystemicFatigue(
   const isSystemicDropDetected = totalTrackedExercises >= 2 && decayingExercisesCount >= 2;
 
   // Evaluar densidad en las últimas 5 semanas (35 días)
-  const now = Date.now();
-  const thirtyFiveDaysAgo = now - 35 * 24 * 60 * 60 * 1000;
+  const nowMs = now.getTime();
+  const thirtyFiveDaysAgo = nowMs - 35 * 24 * 60 * 60 * 1000;
   const daysInPeriod = completedDays.filter(d => new Date(d.date).getTime() >= thirtyFiveDaysAgo);
   const workoutFrequencyWeekly = (daysInPeriod.length / 5);
 
@@ -228,11 +257,19 @@ export function syncAutonomousDeload(
 ): DeloadState | null {
   const existing = getDeloadState();
 
-  // 1. Si hay una descarga activa, verificar si ya venció
+  // 1. Si hay una descarga activa, verificar si ya venció O si hubo descanso pasivo >= 6 días
   if (existing && existing.active) {
     if (now.getTime() >= new Date(existing.expiresAt).getTime()) {
       clearDeloadState();
       return null;
+    }
+    if (existing.mode === 'AUTO') {
+      const nonDeloadHistory = history.filter(s => !s.isDeload);
+      const freshEval = evaluateSystemicFatigue(nonDeloadHistory, completedDays, now);
+      if (!freshEval.needsDeload && freshEval.fatigueScore <= 25) {
+        clearDeloadState();
+        return null;
+      }
     }
     return existing;
   }
@@ -246,7 +283,7 @@ export function syncAutonomousDeload(
 
   // 3. Evaluación autónoma de fatiga sistémica (ignorando sesiones previas de deload)
   const nonDeloadHistory = history.filter(s => !s.isDeload);
-  const evalResult = evaluateSystemicFatigue(nonDeloadHistory, completedDays);
+  const evalResult = evaluateSystemicFatigue(nonDeloadHistory, completedDays, now);
 
   if (evalResult.needsDeload) {
     const expiresAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
@@ -364,6 +401,7 @@ export function applyDeloadToRecommendation(
     type: 'DELOAD_SUGGESTION',
     recommendedWeightKg: adjustedWeight,
     recommendedRIR: Math.max(3, deload.targetRIR || 3),
+    sfrAnalysis: undefined,
     reasoning: `🛡️ Semana de Descarga Autónoma activa (-${pctDrop}% carga, -${deload.volumeReductionPercent}% series, RIR ${deload.targetRIR}). Reducimos peso temporalmente para disipar fatiga acumulada y volver más fuerte. Tus récords previos están protegidos.`,
   };
 }

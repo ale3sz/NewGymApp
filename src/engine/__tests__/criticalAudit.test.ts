@@ -122,7 +122,7 @@ describe('Auditoría de Sistemas Críticos y Lógica de Sobrecarga', () => {
         completedExerciseIds: ['bench_press']
       }));
 
-      const fatigueEval = evaluateSystemicFatigue(pastSessions, completedDays);
+      const fatigueEval = evaluateSystemicFatigue(pastSessions, completedDays, new Date('2026-10-21T12:00:00.000Z'));
       expect(fatigueEval.needsDeload).toBe(true);
       expect(fatigueEval.prescription.setReductionPercent).toBeGreaterThanOrEqual(40);
       expect(fatigueEval.prescription.setReductionPercent).toBeLessThanOrEqual(50);

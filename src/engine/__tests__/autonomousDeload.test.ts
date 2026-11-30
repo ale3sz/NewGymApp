@@ -153,4 +153,13 @@ describe('Autonomous Deload System & Data Shielding', () => {
     const stag = analyzeExerciseStagnation('press_plano_barra', 'Press Plano', getAllWorkoutLogs());
     expect(stag.status).not.toBe('FATIGUE_REGRESSION');
   });
+
+  it('NO debe prescribir descarga si el usuario faltó 6 o más días (ej. estuvo enfermo una semana)', () => {
+    const { logs, days } = buildFatiguedHistory();
+    // Simular que pasaron 8 días desde el último entrenamiento
+    const eightDaysLater = new Date(Date.now() + 8 * 24 * 60 * 60 * 1000);
+    const state = syncAutonomousDeload(logs, days, eightDaysLater);
+
+    expect(state?.active ?? false).toBe(false);
+  });
 });

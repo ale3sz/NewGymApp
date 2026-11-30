@@ -215,8 +215,11 @@ export const ActiveExerciseCard: React.FC<ActiveExerciseCardProps> = ({
     referenceWorkWeight >= 25 ? calculateWarmupRamp(referenceWorkWeight, exercise.category) : [];
 
   // Seguimiento constante de la siguiente serie en tiempo real (Dr. Vance Live Coach)
-  const nextSetObjective = evaluateNextSetObjective(
-    exercise,
+  const isDeloadActive = recommendation?.type === 'DELOAD_SUGGESTION';
+  const rawNextSetObjective = evaluateNextSetObjective(
+    isDeloadActive
+      ? { ...exercise, targetRIR: Math.max(3, recommendation?.recommendedRIR || 3) }
+      : exercise,
     completedSets,
     effectiveTargetSets,
     equipment,
@@ -224,6 +227,22 @@ export const ActiveExerciseCard: React.FC<ActiveExerciseCardProps> = ({
     activeRestSeconds,
     crossMuscleFatigueFactor
   );
+
+  // Blindaje de coherencia: durante Semana de Descarga el Coach en Vivo NUNCA debe mandar subir peso ni ir a RIR 0
+  const nextSetObjective =
+    isDeloadActive && rawNextSetObjective.action === 'INCREASE_WEIGHT'
+      ? {
+          ...rawNextSetObjective,
+          action: 'MAINTAIN' as const,
+          recommendedWeightKg: workingSets[workingSets.length - 1]?.weightKg ?? targetWeight,
+          targetRIR: Math.max(3, recommendation?.recommendedRIR || 3),
+          badgeLabel: 'MODO DESCARGA: MANTENER CARGA',
+          badgeColor: 'sky' as const,
+          headline: `Mantén ${workingSets[workingSets.length - 1]?.weightKg ?? targetWeight} kg controlado (RIR ${Math.max(3, recommendation?.recommendedRIR || 3)})`,
+          advice:
+            'Estás en Semana de Descarga: es normal que el peso se sienta ligero. No subas carga ni busques el fallo hoy; guardate 3–4 reps en reserva para disipar fatiga y supercompensar.',
+        }
+      : rawNextSetObjective;
 
   // Predicción fisiológica en vivo sincronizada con el RIR seleccionado por el usuario y el descanso activo
   const livePrediction =
@@ -647,13 +666,6 @@ export const ActiveExerciseCard: React.FC<ActiveExerciseCardProps> = ({
                   <span className="text-[10px] font-mono font-bold text-red-300 bg-red-950/80 border border-red-800/80 px-2 py-0.5 rounded-lg uppercase">
                     {recommendation.progressionStrategy.replace(/_/g, ' ')}
                   </span>
-                )}
-                {/* Transparencia IA: solo en Modo Detallado */}
-                {!isSimplifiedMode && recommendation?.reasoning && (
-                  <div className="flex items-center space-x-1.5 text-xs text-zinc-300 font-medium pt-1">
-                    <span className="text-red-400 font-bold shrink-0">💡 IA:</span>
-                    <span className="truncate">{recommendation.reasoning.split('.')[0] || recommendation.reasoning}</span>
-                  </div>
                 )}
               </div>
 
