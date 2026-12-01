@@ -30,7 +30,7 @@ describe('Unificación de Motores de Músculos (Single Source of Truth)', () => 
     expect(activation.soleo).toBeGreaterThanOrEqual(0.30);
   });
 
-  it('El modo General suma las sub-cabezas por grupo padre con exactitud matemática', () => {
+  it('El modo General contabiliza 1.0x serie directa al agonista y crédito fraccional (Pelland 2024) sin inflar sub-cabezas', () => {
     // 3 series de Sentadilla
     const squatEx: Exercise = {
       id: 'sentadilla_barra',
@@ -48,15 +48,19 @@ describe('Unificación de Motores de Músculos (Single Source of Truth)', () => 
       { exercise: squatEx, workingSets: 3 }
     ]);
 
-    // Para cada grupo padre en ANATOMICAL_SUB_MUSCLES, la suma de sus sub-cabezas
-    // debe ser exactamente igual al total registrado para ese grupo padre
-    for (const parentGroup of ['cuadriceps', 'gluteos', 'pantorrillas', 'abdomen', 'espalda'] as const) {
-      const subMusclesForParent = ANATOMICAL_SUB_MUSCLES.filter(s => s.parentGroup === parentGroup);
-      const sumOfSubHeads = subMusclesForParent.reduce((acc, sub) => acc + (volume.bySubMuscle[sub.id] || 0), 0);
-      const parentTotal = volume.byParentGroup[parentGroup]?.totalSets || 0;
+    // Agonista primario (cuádriceps): exactamente 3 series directas, 0 indirectas, sin inflar sumando vastos + recto femoral
+    expect(volume.byParentGroup.cuadriceps.directSets).toBe(3);
+    expect(volume.byParentGroup.cuadriceps.indirectSets).toBe(0);
+    expect(volume.byParentGroup.cuadriceps.totalSets).toBe(3);
 
-      expect(Math.abs(sumOfSubHeads - parentTotal)).toBeLessThan(0.001);
-    }
+    // Sinergista secundario relevante (glúteos): recibe crédito fraccional indirecto (3 * 0.70 * 0.5 = 1.05)
+    expect(volume.byParentGroup.gluteos.directSets).toBe(0);
+    expect(volume.byParentGroup.gluteos.indirectSets).toBeCloseTo(1.05, 2);
+    expect(volume.byParentGroup.gluteos.totalSets).toBeCloseTo(1.05, 2);
+
+    // A nivel regional (bySubMuscle) se preserva la activación individual de cada sub-cabeza
+    expect(volume.bySubMuscle.cuadriceps_vastos).toBeCloseTo(3.0, 2);
+    expect(volume.bySubMuscle.cuadriceps_recto_femoral).toBeCloseTo(0.9, 2);
   });
 
   it('No existe discrepancia entre el auditor de volumen de trainerEngine y anatomicalEngine', () => {

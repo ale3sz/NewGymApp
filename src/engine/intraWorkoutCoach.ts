@@ -1,6 +1,7 @@
 import { Exercise, SetLog, GymEquipmentProfile } from '../types';
 import { predictNextSetReps, solveOptimalNextSetWeight } from './bayesianFatigueEngine';
 import { quantizeEquipmentWeight } from '../utils/weightQuantization';
+import { getExerciseCustomWeightStep } from '../storage/storage';
 
 export type NextSetAction = 'MAINTAIN' | 'DROP_WEIGHT' | 'INCREASE_WEIGHT' | 'COMPLETED';
 
@@ -28,8 +29,12 @@ export interface NextSetObjective {
 export function getNextHigherWeight(
   currentWeight: number,
   category: string,
-  equipment?: GymEquipmentProfile
+  equipment?: GymEquipmentProfile,
+  customStepKg?: number | null
 ): number {
+  if (customStepKg !== undefined && customStepKg !== null && customStepKg > 0 && isFinite(customStepKg)) {
+    return quantizeEquipmentWeight(currentWeight + 0.05, category, equipment, 'up', customStepKg);
+  }
   if (category === 'mancuerna') {
     const dumbbells = [...(equipment?.availableDumbbellsKg || [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40])].sort((a, b) => a - b);
     const higher = dumbbells.find(w => w > currentWeight);
@@ -45,8 +50,12 @@ export function getNextHigherWeight(
 export function getNextLowerWeight(
   currentWeight: number,
   category: string,
-  equipment?: GymEquipmentProfile
+  equipment?: GymEquipmentProfile,
+  customStepKg?: number | null
 ): number {
+  if (customStepKg !== undefined && customStepKg !== null && customStepKg > 0 && isFinite(customStepKg)) {
+    return quantizeEquipmentWeight(Math.max(0, currentWeight - 0.05), category, equipment, 'down', customStepKg);
+  }
   if (category === 'mancuerna') {
     const dumbbells = [...(equipment?.availableDumbbellsKg || [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40])].sort((a, b) => b - a);
     const lower = dumbbells.find(w => w < currentWeight);
@@ -102,14 +111,22 @@ export function evaluateNextSetObjective(
     };
   }
 
+  const customStep = getExerciseCustomWeightStep(exercise.id);
+
   // 1b. Caso: Solo se registraron series de aproximación / calentamiento (0 series efectivas aún)
   if (workingSets.length === 0) {
     const lastWarmup = completedSets[completedSets.length - 1];
-    const suggestedWorkWeight = Math.round((lastWarmup.weightKg / 0.75) / 2.5) * 2.5;
+    const suggestedWorkWeight = quantizeEquipmentWeight(
+      lastWarmup.weightKg / 0.75,
+      exercise.category,
+      equipment,
+      'nearest',
+      customStep
+    );
     return {
       nextSetNumber: 1,
       action: 'INCREASE_WEIGHT',
-      recommendedWeightKg: Math.max(getNextHigherWeight(lastWarmup.weightKg, exercise.category, equipment), suggestedWorkWeight),
+      recommendedWeightKg: Math.max(getNextHigherWeight(lastWarmup.weightKg, exercise.category, equipment, customStep), suggestedWorkWeight),
       targetRepsMin: exercise.targetRepsMin,
       targetRepsMax: exercise.targetRepsMax,
       targetReps: exercise.targetRepsMin,
@@ -125,8 +142,8 @@ export function evaluateNextSetObjective(
   const lastSet = workingSets[workingSets.length - 1];
   const currentWeight = lastSet.weightKg;
 
-  const nextHigher = getNextHigherWeight(currentWeight, exercise.category, equipment);
-  const nextLower = getNextLowerWeight(currentWeight, exercise.category, equipment);
+  const nextHigher = getNextHigherWeight(currentWeight, exercise.category, equipment, customStep);
+  const nextLower = getNextLowerWeight(currentWeight, exercise.category, equipment, customStep);
 
   // EVALUACIÓN DE FATIGA Y ESFUERZO:
   // ¿La carga es francamente demasiado liviana?

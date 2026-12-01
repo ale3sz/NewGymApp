@@ -82,22 +82,31 @@ export function estimateAutoregulated1RM(
     return { e1rm: weightKg, virtualReps: 1, percentage1RM: 100, formulaUsed: 'DIRECT_1RM' };
   }
 
+  // Amortiguación científica (Zourdos et al., 2016; Hackett et al., 2017):
+  // La precisión subjetiva del RIR se degrada por encima de RIR 3, y las series > 15 reps
+  // reflejan tolerancia metabólica más que fuerza neural máxima.
+  const safeRir = isNaN(rir) || !isFinite(rir) ? 0 : Math.max(0, Math.min(10, rir));
+  const dampenedRir = safeRir <= 3 ? safeRir : 3 + (safeRir - 3) * 0.5;
+  const baseEffectiveReps = reps + dampenedRir;
+  const effectiveVirtualReps =
+    reps <= 15 ? baseEffectiveReps : 15 + (baseEffectiveReps - 15) * 0.65;
+
   let e1rm: number;
   let formulaUsed: string;
 
-  if (virtualReps <= 5) {
+  if (effectiveVirtualReps <= 5) {
     // Zona de fuerza neuromuscular alta: Brzycki tiene la menor desviación estándar
-    e1rm = calculateBrzycki1RM(weightKg, virtualReps);
+    e1rm = calculateBrzycki1RM(weightKg, effectiveVirtualReps);
     formulaUsed = 'BRZYCKI_ADJUSTED';
-  } else if (virtualReps <= 12) {
+  } else if (effectiveVirtualReps <= 12) {
     // Zona de hipertrofia mecánica: consenso ponderado Wathan (60%) + Brzycki (40%)
-    const wathan = calculateWathan1RM(weightKg, virtualReps);
-    const brzycki = calculateBrzycki1RM(weightKg, virtualReps);
+    const wathan = calculateWathan1RM(weightKg, effectiveVirtualReps);
+    const brzycki = calculateBrzycki1RM(weightKg, effectiveVirtualReps);
     e1rm = Math.round((wathan * 0.6 + brzycki * 0.4) * 10) / 10;
     formulaUsed = 'HYBRID_WATHAN_BRZYCKI';
   } else {
     // Zona de resistencia a la fatiga (> 12 reps): Wathan exponencial
-    e1rm = calculateWathan1RM(weightKg, virtualReps);
+    e1rm = calculateWathan1RM(weightKg, effectiveVirtualReps);
     formulaUsed = 'WATHAN_EXPONENTIAL';
   }
 

@@ -98,10 +98,13 @@ export function useMuscleStats(rawLogs: SavedSession[]) {
       const workingSets = (log.sets || []).filter((s) => !s.isWarmup && s.repsCompleted > 0);
       if (workingSets.length === 0) continue;
 
+      const isDeloadSession = Boolean(log.isDeload) || workingSets.every((s) => s.isDeload);
+
       exerciseItems.push({
         exercise: cat,
-        workingSets: workingSets.length,
-        sessionSets: workingSets,
+        // Las series de descarga tienen baja proximidad al fallo (RIR 3-4), por lo que aportan 0.5x volumen de mantenimiento
+        workingSets: isDeloadSession ? workingSets.length * 0.5 : workingSets.length,
+        sessionSets: isDeloadSession ? [] : workingSets.filter((s) => !s.isDeload),
       });
     }
 
@@ -122,9 +125,10 @@ export function useMuscleStats(rawLogs: SavedSession[]) {
         category: 'barra',
       };
       const working = (log.sets || []).filter((s) => !s.isWarmup && s.repsCompleted > 0);
+      const isDeloadSession = Boolean(log.isDeload) || (working.length > 0 && working.every((s) => s.isDeload));
       return {
         exercise: cat,
-        workingSets: working.length,
+        workingSets: isDeloadSession ? working.length * 0.5 : working.length,
       };
     });
 

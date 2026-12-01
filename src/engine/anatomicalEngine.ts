@@ -620,8 +620,10 @@ export function getUnifiedMuscleVolume(
   ];
 
   const directSetsMap: Record<MuscleGroup, number> = {} as any;
+  const indirectSetsMap: Record<MuscleGroup, number> = {} as any;
   allMuscleGroups.forEach((m) => {
     directSetsMap[m] = 0;
+    indirectSetsMap[m] = 0;
   });
 
   for (const { exercise, workingSets } of items) {
@@ -637,9 +639,29 @@ export function getUnifiedMuscleVolume(
       directSetsMap[exercise.primaryMuscle] += effectiveSets;
     }
 
+    // Estímulo regional exacto por sub-cabeza anatómica
     for (const [subId, factor] of Object.entries(act) as [AnatomicalSubMuscle, number][]) {
       if (factor && factor > 0) {
         bySubMuscle[subId] = (bySubMuscle[subId] || 0) + effectiveSets * factor;
+      }
+    }
+
+    // Estímulo por grupo muscular padre (Schoenfeld / Pelland et al., 2024):
+    // El músculo agonista primario ya recibe 1.0x serie directa (sin sumar múltiples sub-cabezas del mismo músculo).
+    // Los músculos sinergistas secundarios reciben crédito fraccional indirecto (0.5 * pico de co-activación regional >= 0.40),
+    // excluyendo estabilización postural menor.
+    for (const mg of allMuscleGroups) {
+      if (mg === exercise.primaryMuscle) continue;
+      const subMuscles = ANATOMICAL_SUB_MUSCLES.filter((s) => s.parentGroup === mg);
+      let maxFactorForGroup = 0;
+      for (const sub of subMuscles) {
+        // Excluir estabilización isométrica menor de core profundo salvo activación alta (>= 0.55)
+        const f = act[sub.id] || 0;
+        if (sub.id === 'core_profundo' && f < 0.55) continue;
+        if (f > maxFactorForGroup) maxFactorForGroup = f;
+      }
+      if (maxFactorForGroup >= 0.40) {
+        indirectSetsMap[mg] += effectiveSets * maxFactorForGroup * 0.5;
       }
     }
   }
@@ -650,15 +672,13 @@ export function getUnifiedMuscleVolume(
   > = {} as any;
 
   for (const mg of allMuscleGroups) {
-    const subMuscles = ANATOMICAL_SUB_MUSCLES.filter((s) => s.parentGroup === mg);
-    const sumOfSubHeads = subMuscles.reduce((acc, sub) => acc + (bySubMuscle[sub.id] || 0), 0);
-    const direct = directSetsMap[mg] || 0;
-    const indirect = Math.max(0, sumOfSubHeads - direct);
+    const direct = Math.round((directSetsMap[mg] || 0) * 100) / 100;
+    const indirect = Math.round((indirectSetsMap[mg] || 0) * 100) / 100;
 
     byParentGroup[mg] = {
       directSets: direct,
-      indirectSets: Math.round(indirect * 100) / 100,
-      totalSets: Math.round(sumOfSubHeads * 100) / 100,
+      indirectSets: indirect,
+      totalSets: Math.round((direct + indirect) * 100) / 100,
     };
   }
 

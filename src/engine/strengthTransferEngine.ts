@@ -137,10 +137,10 @@ export function getExerciseTransferSpec(ex: CatalogExercise | Exercise): Biomech
     if (name.includes('fondo')) {
       return {
         chain: 'upper_push',
-        ratioToChainAnchor: 0.85,
+        ratioToChainAnchor: cat === 'corporal' ? 1.05 : 0.85,
         isPerHandOrSide: false,
-        unitLabel: 'en máquina / lastre equivalente',
-        biomechanicalNote: 'Empuje vertical-inferior de cadena cerrada (~85% del 1RM de banca).',
+        unitLabel: cat === 'corporal' ? 'lastre externo (+ masa corporal)' : 'en máquina / asistido',
+        biomechanicalNote: 'Empuje vertical-inferior de cadena cerrada.',
       };
     }
 

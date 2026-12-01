@@ -11,9 +11,14 @@ import { evaluateSystemicFatigue } from '../deloadDetector';
 import {
   saveWorkoutSession,
   getAllWorkoutLogs,
+  getLastSessionLogs,
+  setExerciseCustomWeightStep,
   resetAllData,
   SavedSession
 } from '../../storage/storage';
+import { getUnifiedMuscleVolume } from '../anatomicalEngine';
+import { evaluateLiveSetPR } from '../prDetector';
+import { computeSymmetryGlobalReport } from '../symmetryRankEngine';
 import { Exercise, GymEquipmentProfile, SetLog } from '../../types';
 
 describe('Auditoría de Sistemas Críticos y Lógica de Sobrecarga', () => {
@@ -260,6 +265,108 @@ describe('Auditoría de Sistemas Críticos y Lógica de Sobrecarga', () => {
       expect(next.recommendedWeightKg).toBe(165);
       // Salto de 5kg en máquina pesada es DOUBLE_PROGRESSION, no MICRO_LOAD
       expect(next.progressionStrategy).toBe('DOUBLE_PROGRESSION');
+    });
+  });
+
+  describe('Pilar 4: Regresiones Auditoría Científica v15 (12 Puntos)', () => {
+    it('1. getLastSessionLogs excluye por defecto las series guardadas HOY para no pisar Sesión Anterior', () => {
+      resetAllData();
+      saveWorkoutSession(
+        'press_plano_barra',
+        [{ setNumber: 1, weightKg: 90, repsCompleted: 8, rirLogged: 2 }],
+        '2026-10-15T10:00:00.000Z'
+      );
+      // Guardado atómico en vivo HOY (sin fecha custom)
+      saveWorkoutSession('press_plano_barra', [
+        { setNumber: 1, weightKg: 92.5, repsCompleted: 6, rirLogged: 1 },
+      ]);
+
+      const prevLogs = getLastSessionLogs('press_plano_barra');
+      expect(prevLogs).not.toBeNull();
+      expect(prevLogs![0].weightKg).toBe(90);
+    });
+
+    it('2. getUnifiedMuscleVolume no infla 2.3x el volumen semanal de pecho en Press de Banca', () => {
+      const vol = getUnifiedMuscleVolume([{ exercise: benchPress, workingSets: 4 }]);
+      expect(vol.byParentGroup.pecho.directSets).toBe(4);
+      expect(vol.byParentGroup.pecho.indirectSets).toBe(0);
+      expect(vol.byParentGroup.pecho.totalSets).toBe(4);
+      // Hombros y tríceps reciben fracción sinergista (Pelland et al., 2024)
+      expect(vol.byParentGroup.hombros.indirectSets).toBeCloseTo(1.4, 1);
+      expect(vol.byParentGroup.triceps.indirectSets).toBeCloseTo(1.0, 1);
+    });
+
+    it('3. Calistenia lastrada (Dominadas +20 kg) supera en Rango y Score a Dominadas sin lastre', () => {
+      const profile = { sex: 'masculino' as const, bodyweightKg: 75, heightCm: 178, updatedAt: new Date().toISOString() };
+      const bwReport = computeSymmetryGlobalReport(
+        [
+          {
+            id: 'bw_pull',
+            date: '2026-11-10T10:00:00.000Z',
+            exerciseId: 'dominadas',
+            sets: [{ setNumber: 1, weightKg: 0, repsCompleted: 8, rirLogged: 1 }],
+          },
+        ],
+        profile
+      );
+      const weightedReport = computeSymmetryGlobalReport(
+        [
+          {
+            id: 'w_pull',
+            date: '2026-11-12T10:00:00.000Z',
+            exerciseId: 'dominadas_lastradas',
+            sets: [{ setNumber: 1, weightKg: 20, repsCompleted: 8, rirLogged: 1 }],
+          },
+        ],
+        profile
+      );
+      expect(weightedReport.exerciseRanks['dominadas_lastradas'].score).toBeGreaterThan(
+        bwReport.exerciseRanks['dominadas'].score
+      );
+      expect(weightedReport.exerciseRanks['dominadas_lastradas'].peak1RMKg).toBeGreaterThan(100);
+    });
+
+    it('4. Saltos de peso personalizados (customWeightStep) son respetados por calculateNextSession', () => {
+      resetAllData();
+      const cableCurl: Exercise = {
+        id: 'curl_polea',
+        name: 'Curl de bíceps en polea',
+        primaryMuscle: 'biceps',
+        category: 'polea',
+        targetRepsMin: 10,
+        targetRepsMax: 12,
+        targetRIR: 1,
+      };
+      // Polea con placas fraccionarias personalizadas de 1.25 kg incluso por encima de 20 kg
+      setExerciseCustomWeightStep('curl_polea', 1.25);
+      const sets: SetLog[] = [
+        { setNumber: 1, weightKg: 20, repsCompleted: 12, rirLogged: 1 },
+        { setNumber: 2, weightKg: 20, repsCompleted: 12, rirLogged: 1 },
+      ];
+      const rec = calculateNextSession(cableCurl, sets, standardEquipment);
+      expect(rec.type).toBe('WEIGHT_INCREASE');
+      expect(rec.recommendedWeightKg).toBe(21.25);
+    });
+
+    it('5. Series de bombeo (>15 reps) no disparan falsos récords de 1RM (E1RM_PR)', () => {
+      const pastLogs: SavedSession[] = [
+        {
+          id: 'p1',
+          date: '2026-10-10T10:00:00.000Z',
+          dateKey: '2026-10-10',
+          exerciseId: 'bench_press',
+          sets: [{ setNumber: 1, weightKg: 100, repsCompleted: 5, rirLogged: 1 }],
+        },
+      ];
+      const pumpSet: SetLog = { setNumber: 1, weightKg: 75, repsCompleted: 22, rirLogged: 1 };
+      const prEvent = evaluateLiveSetPR(
+        benchPress,
+        pumpSet,
+        [],
+        pastLogs,
+        { sex: 'masculino', bodyweightKg: 80, heightCm: 180, updatedAt: new Date().toISOString() }
+      );
+      expect(prEvent?.type).not.toBe('E1RM_PR');
     });
   });
 });

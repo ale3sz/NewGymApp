@@ -146,15 +146,25 @@ export function removeExerciseSessionToday(exerciseId: string, dayId?: string): 
   }
 }
 
-export function getLastSessionLogs(exerciseId: string): SetLog[] | null {
+export function getLastSessionLogs(exerciseId: string, excludeToday: boolean = true): SetLog[] | null {
   const logs = getAllWorkoutLogs();
+  const todayKey = formatLocalDateKey(new Date());
+
+  // Filtrar series del ejercicio, excluyendo hoy por defecto (para que el guardado atómico en vivo no pise la Sesión Anterior)
+  const baseLogs = logs.filter((log) => {
+    if (log.exerciseId !== exerciseId) return false;
+    if (excludeToday) {
+      const logKey = log.dateKey || formatLocalDateKey(log.date);
+      if (logKey === todayKey) return false;
+    }
+    return true;
+  });
+
   // Blindaje de descarga: ignorar sesiones marcadas como Deload para no bajar la carga base real
-  const nonDeloadLogs = logs.filter(
-    log => log.exerciseId === exerciseId && !log.isDeload && !(log.sets || []).every(s => s.isDeload)
+  const nonDeloadLogs = baseLogs.filter(
+    log => !log.isDeload && !(log.sets || []).every(s => s.isDeload)
   );
-  const exerciseLogs = nonDeloadLogs.length > 0
-    ? nonDeloadLogs
-    : logs.filter(log => log.exerciseId === exerciseId);
+  const exerciseLogs = nonDeloadLogs.length > 0 ? nonDeloadLogs : baseLogs;
   if (exerciseLogs.length === 0) return null;
 
   exerciseLogs.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());

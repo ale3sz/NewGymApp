@@ -1,6 +1,6 @@
 import { MuscleGroup, Exercise, SetLog, GymEquipmentProfile, UserFatigueProfile, MuscleFatigueCalibration, FatiguePredictionResult } from '../types';
 import { estimateAutoregulated1RM } from '../utils/formulas';
-import { getUserFatigueProfile, saveUserFatigueProfile } from '../storage/storage';
+import { getUserFatigueProfile, saveUserFatigueProfile, getExerciseCustomWeightStep } from '../storage/storage';
 import { getSecondaryMuscles } from './trainerEngine';
 import { quantizeEquipmentWeight } from '../utils/weightQuantization';
 
@@ -164,8 +164,14 @@ export function calculateAcuteSessionFatigue(
     ? completedSetsMap
     : Object.values(completedSetsMap).flat();
 
+  // Ignorar calentamientos y series submáximas fáciles (RIR >= 3), donde extender la pausa suele deberse a factores externos (conversar / esperar discos) y no a agotamiento fisiológico
   const setsWithRest = allSets.filter(
-    (s) => s.actualRestSeconds !== undefined && s.actualRestSeconds > 0 && (s.prescribedRestSeconds || 0) > 0
+    (s) =>
+      !s.isWarmup &&
+      (s.rirLogged ?? 1) < 3 &&
+      s.actualRestSeconds !== undefined &&
+      s.actualRestSeconds > 0 &&
+      (s.prescribedRestSeconds || 0) > 0
   );
 
   if (setsWithRest.length === 0) {
@@ -178,12 +184,12 @@ export function calculateAcuteSessionFatigue(
     };
   }
 
-  // Ponderar las últimas 4 series completadas (fatiga aguda inmediata)
+  // Ponderar las últimas 4 series completadas (acotando distracciones extremas a 2.2x)
   const recentSets = setsWithRest.slice(-4);
-  const sumRatio = recentSets.reduce(
-    (acc, s) => acc + (s.restExtensionRatio || (s.actualRestSeconds! / (s.prescribedRestSeconds || 90))),
-    0
-  );
+  const sumRatio = recentSets.reduce((acc, s) => {
+    const rawR = s.restExtensionRatio || (s.actualRestSeconds! / (s.prescribedRestSeconds || 90));
+    return acc + Math.min(2.2, rawR);
+  }, 0);
   const avgRatio = sumRatio / recentSets.length;
 
   let consecutiveExtensions = 0;
@@ -394,16 +400,20 @@ export function recordObservedFatigue(
       const v2 = s2.repsCompleted + (s2.rirLogged ?? 1);
       const rawDecay = (v1 - v2) / v1;
 
-      // Normalizar por descanso real observado
+      // Normalizar por descanso real observado (si hubo potenciación PAP y rawDecay <= 0, acotar a 0.02 mínimo fisiológico)
       const restRecovery = calculateRestRecoveryFactor(actualRest, prevCalibration.pcrRecoveryRate);
-      const normalizedDecay = Math.max(0.01, Math.min(0.40, rawDecay * (restRecovery / 0.72)));
+      const normalizedDecay = Math.max(0.02, Math.min(0.40, rawDecay * (restRecovery / 0.72)));
 
       observedSum += normalizedDecay;
       count++;
     }
   }
 
-  const newSamplesCount = prevCalibration.samplesCount + (count > 0 ? count : 1);
+  // Si no hubo ningún par de series consecutivas con la misma carga (ej. pirámide ascendente/back-off),
+  // no incrementar samplesCount artificialmente sin observaciones reales de decaimiento
+  if (count === 0) return profile;
+
+  const newSamplesCount = prevCalibration.samplesCount + count;
   const alpha = Math.min(0.35, 1 / (newSamplesCount + 1));
 
   const newDecayRate = count > 0
@@ -516,9 +526,12 @@ export function predictNextSetReps(
       : calculateSessionOrderFatigueFactor(exerciseIndexInSession); // 0.78 a 1.0
 
   // 3. Tasa de decaimiento de repeticiones ajustada
-  // Normalizado para que a 90s de descanso y RIR 2 en ejercicio fresco sea la tasa base
+  // Normalizado para que a 90s de descanso y RIR 2 en ejercicio fresco sea la tasa base.
+  // Evitar doble penalización: si el atleta ya descansó de más en esta serie (normalizedRestRatio < 0.85),
+  // su PCr ya se recuperó adicionalmente, por lo que amortiguamos el modificador de fatiga aguda sobre la caída proyectada.
   const normalizedRestRatio = 0.72 / restFactor;
-  const safeAcute = Math.max(1.0, acuteModifier || profile.acuteSessionFatigueModifier || 1.0);
+  const rawAcute = Math.max(1.0, acuteModifier || profile.acuteSessionFatigueModifier || 1.0);
+  const safeAcute = normalizedRestRatio < 0.85 ? 1.0 + (rawAcute - 1.0) * 0.35 : rawAcute;
   const repDecayFactor = Math.max(
     0.02,
     Math.min(0.40, decayRate * rirPenalty * normalizedRestRatio * (2 - sessionOrder) * safeAcute)
@@ -602,7 +615,8 @@ export function solveOptimalNextSetWeight(
   const sessionOrder = calculateSessionOrderFatigueFactor(exerciseIndexInSession);
 
   const normalizedRestRatio = 0.72 / restFactor;
-  const safeAcute = Math.max(1.0, acuteModifier || profile.acuteSessionFatigueModifier || 1.0);
+  const rawAcute = Math.max(1.0, acuteModifier || profile.acuteSessionFatigueModifier || 1.0);
+  const safeAcute = normalizedRestRatio < 0.85 ? 1.0 + (rawAcute - 1.0) * 0.35 : rawAcute;
   const repDecayFactor = Math.max(
     0.02,
     Math.min(0.35, decayRate * rirPenalty * normalizedRestRatio * (2 - sessionOrder) * safeAcute)
@@ -623,21 +637,25 @@ export function solveOptimalNextSetWeight(
     ? Math.max(lastSet.weightKg * 0.85, rawWeight)
     : rawWeight;
 
+  const customStep = getExerciseCustomWeightStep(exercise.id);
+
   // Redondear a equipamiento disponible respetando saltos biomecánicos reales (Dr. Marcus Vance)
   let roundedWeight = quantizeEquipmentWeight(
     boundedRawWeight,
     exercise.category,
     equipment,
-    isDropAttempt ? 'down' : 'nearest'
+    isDropAttempt ? 'down' : 'nearest',
+    customStep
   );
 
   // Si rawWeight es inferior al peso previo pero el redondeo no bajó de peso, forzar decremento hacia abajo
   if (isDropAttempt && roundedWeight >= lastSet.weightKg) {
     roundedWeight = quantizeEquipmentWeight(
-      lastSet.weightKg - 0.1,
+      lastSet.weightKg - 0.05,
       exercise.category,
       equipment,
-      'down'
+      'down',
+      customStep
     );
   }
 

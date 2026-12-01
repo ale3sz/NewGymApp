@@ -417,8 +417,9 @@ export const ProgressPage: React.FC<ProgressPageProps> = ({ onNavigate }) => {
     >();
 
     for (const log of sortedLogs) {
+      if (log.isDeload) continue;
       const dateKey = log.dateKey || (log.date || '').slice(0, 10) || 'Sesión';
-      const workingSets = (log.sets || []).filter((s) => !s.isWarmup && s.repsCompleted > 0);
+      const workingSets = (log.sets || []).filter((s) => !s.isWarmup && !s.isDeload && s.repsCompleted > 0);
       if (workingSets.length === 0) continue;
 
       let bestScore = 0;
@@ -521,6 +522,7 @@ export const ProgressPage: React.FC<ProgressPageProps> = ({ onNavigate }) => {
     >();
 
     for (const log of sortedLogs) {
+      if (log.isDeload) continue;
       const cat = resolveExerciseInfo(log.exerciseId);
       if (!cat) continue;
 
@@ -530,7 +532,7 @@ export const ProgressPage: React.FC<ProgressPageProps> = ({ onNavigate }) => {
 
       if (!isPrimary && !isSecondary) continue;
 
-      const workingSets = (log.sets || []).filter((s) => !s.isWarmup && s.repsCompleted > 0);
+      const workingSets = (log.sets || []).filter((s) => !s.isWarmup && !s.isDeload && s.repsCompleted > 0);
       if (workingSets.length === 0) continue;
 
       const dateKey = log.dateKey || (log.date || '').slice(0, 10) || 'Sesión';

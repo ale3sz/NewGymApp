@@ -26,8 +26,14 @@ export function quantizeEquipmentWeight(
   rawWeightKg: number,
   category: EquipmentCategory | string,
   equipment?: GymEquipmentProfile,
-  direction: QuantizeDirection = 'nearest'
+  direction: QuantizeDirection = 'nearest',
+  customStepKg?: number | null
 ): number {
+  if (customStepKg !== undefined && customStepKg !== null && customStepKg > 0 && isFinite(customStepKg)) {
+    if (category === 'corporal' && (rawWeightKg <= 0 || isNaN(rawWeightKg))) return 0;
+    return Math.max(category === 'corporal' ? 0 : customStepKg, snapToStep(rawWeightKg, customStepKg, direction));
+  }
+
   if (category === 'corporal') {
     if (rawWeightKg <= 0 || isNaN(rawWeightKg)) return 0;
     const step = equipment?.smallestDiscKg ? equipment.smallestDiscKg * 2 : 2.5;
@@ -85,10 +91,10 @@ export function quantizeEquipmentWeight(
 function snapToStep(value: number, step: number, direction: QuantizeDirection): number {
   if (step <= 0) return Math.round(value * 2) / 2;
   if (direction === 'up') {
-    return Math.round(Math.ceil((value - 0.001) / step) * step * 10) / 10;
+    return Math.round(Math.ceil((value - 0.001) / step) * step * 100) / 100;
   }
   if (direction === 'down') {
-    return Math.round(Math.floor((value + 0.001) / step) * step * 10) / 10;
+    return Math.round(Math.floor((value + 0.001) / step) * step * 100) / 100;
   }
-  return Math.round(Math.round(value / step) * step * 10) / 10;
+  return Math.round(Math.round(value / step) * step * 100) / 100;
 }

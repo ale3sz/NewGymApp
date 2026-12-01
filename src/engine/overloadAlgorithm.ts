@@ -2,6 +2,7 @@ import { SetLog, GymEquipmentProfile, Exercise, RecommendationResult } from '../
 import { inferBiomechanicalProfile } from './biomechanicsEngine';
 import { calculateEffectiveReps } from '../utils/formulas';
 import { quantizeEquipmentWeight } from '../utils/weightQuantization';
+import { getExerciseCustomWeightStep } from '../storage/storage';
 
 /**
  * MOTOR DE SOBRECARGA PROGRESIVA AUTORREGULADA (Dr. Marcus Vance, CSCS)
@@ -21,7 +22,8 @@ export function calculateNextSession(
 ): RecommendationResult {
   const profile = inferBiomechanicalProfile(exercise);
   const isIsolation = profile.mechanicType === 'isolation';
-  const smallestDisc = equipment.smallestDiscKg || 1.25;
+  const customStep = getExerciseCustomWeightStep(exercise.id);
+  const smallestDisc = customStep && customStep > 0 ? customStep : (equipment.smallestDiscKg || 1.25);
 
   // 1. Caso sin historial previo
   if (!lastSetLogs || lastSetLogs.length === 0) {
@@ -67,7 +69,7 @@ export function calculateNextSession(
   // Si la primera serie no llega al mínimo de repeticiones y el RIR es 0 (fallo prematuro)
   if ((firstSet.repsCompleted < exercise.targetRepsMin && firstSet.rirLogged === 0) || (avgRIR < 0.3 && avgReps < exercise.targetRepsMin)) {
     const rawReduced = currentWeight > 0 ? currentWeight * 0.85 : 0;
-    const reducedWeight = quantizeEquipmentWeight(rawReduced, exercise.category, equipment, 'down');
+    const reducedWeight = quantizeEquipmentWeight(rawReduced, exercise.category, equipment, 'down', customStep);
     return {
       type: 'DELOAD_SUGGESTION',
       recommendedWeightKg: reducedWeight,
@@ -171,7 +173,7 @@ export function calculateNextSession(
   }
 
   // 6. CASO MANCUERNAS (PROTECCIÓN ANTE SALTOS EXCESIVOS DE CARGA)
-  if (exercise.category === 'mancuerna') {
+  if (exercise.category === 'mancuerna' && !(customStep && customStep > 0)) {
     const sortedDumbbells = [...(equipment.availableDumbbellsKg || [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30])].sort((a, b) => a - b);
     const nextDumbbell = sortedDumbbells.find(w => w > currentWeight);
 
@@ -222,8 +224,8 @@ export function calculateNextSession(
     };
   }
 
-  // 7. CASO BARRAS, MÁQUINAS Y POLEAS
-  const nextWeight = quantizeEquipmentWeight(currentWeight + 0.1, exercise.category, equipment, 'up');
+  // 7. CASO BARRAS, MÁQUINAS, POLEAS (Y EJERCICIOS CON SALTO PERSONALIZADO)
+  const nextWeight = quantizeEquipmentWeight(currentWeight + 0.05, exercise.category, equipment, 'up', customStep);
   const increment = Math.round((nextWeight - currentWeight) * 10) / 10;
   const jumpPercent = currentWeight > 0 ? (increment / currentWeight) * 100 : 0;
 

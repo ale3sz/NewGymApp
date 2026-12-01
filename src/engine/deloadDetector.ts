@@ -16,6 +16,7 @@ import {
 import { estimateAutoregulated1RM } from '../utils/formulas';
 import { quantizeEquipmentWeight } from '../utils/weightQuantization';
 import { inferBiomechanicalProfile } from './biomechanicsEngine';
+import { resolveCatalogExercise } from '../data/exerciseCatalog';
 
 export interface DeloadRecommendation {
   needsDeload: boolean;
@@ -94,34 +95,67 @@ export function evaluateSystemicFatigue(
     };
   }
 
-  // Analizar las últimas 20 sesiones registradas
-  const recentSessions = history.slice(-20);
+  // Filtrar sesiones de descarga y ordenar cronológicamente antes de tomar las últimas 20 sesiones
+  const sortedHistory = [...history]
+    .filter((s) => !s.isDeload)
+    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+  const recentSessions = sortedHistory.slice(-20);
   let totalSets = 0;
   let totalRIR = 0;
   let zeroRIRSets = 0;
   let highAxialSets = 0;
 
-  recentSessions.forEach(session => {
-    // Deducir carga axial del ejercicio
-    const sets = session.sets || [];
-    sets.forEach(set => {
+  recentSessions.forEach((session) => {
+    const catEx = resolveCatalogExercise(session.exerciseId) || {
+      id: session.exerciseId,
+      name: session.exerciseId,
+      primaryMuscle: 'pecho' as const,
+      category: 'barra' as const,
+    };
+    const bioProfile = inferBiomechanicalProfile({
+      ...catEx,
+      targetRepsMin: 6,
+      targetRepsMax: 10,
+      targetRIR: 2,
+    });
+
+    // Excluir series de calentamiento y de descarga
+    const workingSets = (session.sets || []).filter(
+      (set) => !set.isWarmup && !set.isDeload && set.repsCompleted > 0
+    );
+
+    workingSets.forEach((set) => {
       totalSets++;
       const rir = set.rirLogged ?? 1;
       totalRIR += rir;
-      if (rir === 0) zeroRIRSets++;
+      if (rir === 0) {
+        // El fallo en ejercicios multiarticulares genera un costo neural central íntegro (1.0x),
+        // mientras que en aislamiento analítico su impacto sistémico es periférico (0.45x, Carroll et al. / Helms).
+        zeroRIRSets += bioProfile.mechanicType === 'isolation' ? 0.45 : 1.0;
+      }
+      if (bioProfile.axialLoad === 'high') {
+        highAxialSets += 1.0;
+      } else if (bioProfile.axialLoad === 'moderate') {
+        highAxialSets += 0.5;
+      }
     });
   });
 
   const avgRIR = totalSets > 0 ? totalRIR / totalSets : 1.5;
   const zeroRIRRatio = totalSets > 0 ? zeroRIRSets / totalSets : 0;
+  const axialRatio = totalSets > 0 ? highAxialSets / totalSets : 0;
 
-  // Analizar caída de e1RM en ejercicios que tienen historial previo
+  // Analizar caída de e1RM en ejercicios que tienen historial previo (solo series efectivas ordenadas cronológicamente)
   const exerciseHistoryMap: Record<string, { date: string; e1rm: number }[]> = {};
-  history.forEach(s => {
-    if (!s.sets || s.sets.length === 0) return;
-    const maxWeight = Math.max(...s.sets.map(set => set.weightKg));
-    const avgReps = s.sets.reduce((sum, set) => sum + set.repsCompleted, 0) / s.sets.length;
-    const avgSetRIR = s.sets.reduce((sum, set) => sum + (set.rirLogged ?? 1), 0) / s.sets.length;
+  sortedHistory.forEach((s) => {
+    const working = (s.sets || []).filter(
+      (set) => !set.isWarmup && !set.isDeload && set.repsCompleted > 0
+    );
+    if (working.length === 0) return;
+    const maxWeight = Math.max(...working.map((set) => set.weightKg));
+    const avgReps = working.reduce((sum, set) => sum + set.repsCompleted, 0) / working.length;
+    const avgSetRIR = working.reduce((sum, set) => sum + (set.rirLogged ?? 1), 0) / working.length;
     const e1rm = estimateAutoregulated1RM(maxWeight, avgReps, avgSetRIR).e1rm;
 
     if (!exerciseHistoryMap[s.exerciseId]) {
@@ -161,7 +195,10 @@ export function evaluateSystemicFatigue(
   const dropContribution = isSystemicDropDetected ? 30 : 0;
 
   const fatigueScore = Math.min(100, Math.round(failureContribution + rirContribution + frequencyContribution + dropContribution));
-  const axialFatigueScore = Math.min(100, Math.round((zeroRIRRatio * 40) + (daysInPeriod.length >= 20 ? 40 : 15)));
+  const axialFatigueScore = Math.min(
+    100,
+    Math.round(axialRatio * 45 + zeroRIRRatio * 30 + (daysInPeriod.length >= 20 ? 25 : 10))
+  );
 
   // CRITICAL FATIGUE: Ratio de fallo > 40% o caída sistémica en múltiples ejercicios
   if (fatigueScore >= 75 || (isSystemicDropDetected && avgRIR < 1.0)) {

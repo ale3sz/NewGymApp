@@ -284,6 +284,37 @@ export function scoreToRankStep(score: number): {
 /**
  * Evalúa el rango de un ejercicio individual a partir de su mejor 1RM estimado (o repeticiones si es peso corporal).
  */
+/**
+ * Calcula la carga mecánica efectiva total movilizada en ejercicios con peso externo.
+ * En calistenia lastrada de cadena cerrada (dominadas, fondos, flexiones con lastre),
+ * el atleta desplaza ~88% de su masa corporal (excluyendo antebrazos/manos de apoyo, Winter 2009)
+ * MÁS el lastre externo añadido en cinturón/chaleco.
+ */
+export function computeEffectiveMechanicalLoadKg(
+  exercise: Pick<CatalogExercise, 'id' | 'name' | 'category'>,
+  externalWeightKg: number,
+  athleteBodyweightKg: number = 75
+): number {
+  if (externalWeightKg <= 0) return 0;
+  if (exercise.category === 'corporal') {
+    const text = `${exercise.id} ${exercise.name}`.toLowerCase();
+    const isClosedChainBodyweightCompound =
+      text.includes('dominada') ||
+      text.includes('pull') ||
+      text.includes('fondo') ||
+      text.includes('dip') ||
+      text.includes('flexion') ||
+      text.includes('push-up') ||
+      text.includes('pike') ||
+      text.includes('remo_invertido');
+    if (isClosedChainBodyweightCompound) {
+      const bw = Math.max(35, athleteBodyweightKg || 75);
+      return Math.round((bw * 0.88 + externalWeightKg) * 10) / 10;
+    }
+  }
+  return externalWeightKg;
+}
+
 export function evaluateExerciseRank(
   exercise: CatalogExercise,
   peak1RMKg: number,
@@ -505,7 +536,12 @@ export function computeSymmetryGlobalReport(
 
     for (const s of workingSets) {
       if (s.weightKg > 0) {
-        const e1 = estimateAutoregulated1RM(s.weightKg, s.repsCompleted, s.rirLogged ?? 1).e1rm;
+        const mechLoad = computeEffectiveMechanicalLoadKg(
+          cat,
+          s.weightKg,
+          profile.bodyweightKg || 75
+        );
+        const e1 = estimateAutoregulated1RM(mechLoad, s.repsCompleted, s.rirLogged ?? 1).e1rm;
         if (e1 > cur.peak1RM) cur.peak1RM = e1;
       } else if (s.repsCompleted > cur.maxBwReps) {
         cur.maxBwReps = s.repsCompleted;

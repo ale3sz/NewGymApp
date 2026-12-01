@@ -8,7 +8,7 @@ import { SavedSession, getAthleteProfile } from '../storage/storage';
 import { resolveCatalogExercise } from '../data/exerciseCatalog';
 import { estimateAutoregulated1RM } from '../utils/formulas';
 import { formatLocalDateKey } from '../utils/dates';
-import { evaluateExerciseRank } from './symmetryRankEngine';
+import { evaluateExerciseRank, computeEffectiveMechanicalLoadKg } from './symmetryRankEngine';
 
 interface HistoricalBestStats {
   hasHistory: boolean;
@@ -19,11 +19,13 @@ interface HistoricalBestStats {
 }
 
 function getHistoricalBaselineBeforeToday(
-  exerciseId: string,
+  exercise: CatalogExercise,
   allLogs: SavedSession[],
   todayDateKey: string,
-  priorInSessionSets: SetLog[] = []
+  priorInSessionSets: SetLog[] = [],
+  athleteBodyweightKg: number = 75
 ): HistoricalBestStats {
+  const exerciseId = exercise.id;
   let hasHistory = false;
   let maxWeightKg = 0;
   let maxE1RM = 0;
@@ -42,7 +44,8 @@ function getHistoricalBaselineBeforeToday(
     for (const s of working) {
       if (s.weightKg > 0) {
         if (s.weightKg > maxWeightKg) maxWeightKg = s.weightKg;
-        const e1 = estimateAutoregulated1RM(s.weightKg, s.repsCompleted, s.rirLogged ?? 1).e1rm;
+        const mechLoad = computeEffectiveMechanicalLoadKg(exercise, s.weightKg, athleteBodyweightKg);
+        const e1 = estimateAutoregulated1RM(mechLoad, s.repsCompleted, s.rirLogged ?? 1).e1rm;
         if (e1 > maxE1RM) maxE1RM = e1;
         const prevReps = bestRepsByWeight.get(s.weightKg) || 0;
         if (s.repsCompleted > prevReps) {
@@ -59,7 +62,8 @@ function getHistoricalBaselineBeforeToday(
     if (s.isWarmup || s.isDeload || s.repsCompleted <= 0) continue;
     if (s.weightKg > 0) {
       if (s.weightKg > maxWeightKg) maxWeightKg = s.weightKg;
-      const e1 = estimateAutoregulated1RM(s.weightKg, s.repsCompleted, s.rirLogged ?? 1).e1rm;
+      const mechLoad = computeEffectiveMechanicalLoadKg(exercise, s.weightKg, athleteBodyweightKg);
+      const e1 = estimateAutoregulated1RM(mechLoad, s.repsCompleted, s.rirLogged ?? 1).e1rm;
       if (e1 > maxE1RM) maxE1RM = e1;
       const prevReps = bestRepsByWeight.get(s.weightKg) || 0;
       if (s.repsCompleted > prevReps) {
@@ -92,17 +96,20 @@ export function evaluateLiveSetPR(
   if (newSet.isWarmup || newSet.isDeload || newSet.repsCompleted <= 0) return null;
 
   const profile = customProfile || getAthleteProfile();
+  const bw = Math.max(35, profile.bodyweightKg || 75);
   const todayKey = formatLocalDateKey(new Date());
   const baseline = getHistoricalBaselineBeforeToday(
-    exercise.id,
+    exercise,
     allLogs,
     todayKey,
-    priorSetsToday
+    priorSetsToday,
+    bw
   );
 
+  const mechLoad = computeEffectiveMechanicalLoadKg(exercise, newSet.weightKg, bw);
   const curE1RM =
-    newSet.weightKg > 0
-      ? estimateAutoregulated1RM(newSet.weightKg, newSet.repsCompleted, newSet.rirLogged ?? 1).e1rm
+    mechLoad > 0
+      ? estimateAutoregulated1RM(mechLoad, newSet.repsCompleted, newSet.rirLogged ?? 1).e1rm
       : 0;
 
   const prevRank = evaluateExerciseRank(
@@ -173,8 +180,8 @@ export function evaluateLiveSetPR(
     };
   }
 
-  // 2. Nuevo récord de 1RM Estimado
-  if (curE1RM > baseline.maxE1RM + 0.4) {
+  // 2. Nuevo récord de 1RM Estimado (solo válido en rangos de fuerza/hipertrofia <= 15 reps para evitar falsos PRs en series metabólicas)
+  if (newSet.repsCompleted <= 15 && curE1RM > baseline.maxE1RM + 0.4) {
     const diff1RM = Math.round((curE1RM - baseline.maxE1RM) * 10) / 10;
     return {
       id: `pr_1rm_${exercise.id}_${Date.now()}`,
@@ -226,6 +233,7 @@ export function evaluateSessionPRSummary(
   customProfile?: AthleteBodyProfile
 ): PersonalRecordEvent[] {
   const profile = customProfile || getAthleteProfile();
+  const bw = Math.max(35, profile.bodyweightKg || 75);
   const events: PersonalRecordEvent[] = [];
 
   Object.entries(completedSetsByExercise).forEach(([exId, sets]) => {
@@ -241,20 +249,25 @@ export function evaluateSessionPRSummary(
         category: 'barra' as const,
       };
 
-    const baseline = getHistoricalBaselineBeforeToday(exId, allLogs, todayDateKey, []);
+    const baseline = getHistoricalBaselineBeforeToday(exMeta, allLogs, todayDateKey, [], bw);
 
     let sessionMaxWeight = 0;
     let sessionMax1RM = 0;
+    let sessionMax1RMLowModerateReps = 0;
     let sessionBestSet = working[0];
     let sessionMaxBwReps = 0;
 
     for (const s of working) {
       if (s.weightKg > 0) {
         if (s.weightKg > sessionMaxWeight) sessionMaxWeight = s.weightKg;
-        const e1 = estimateAutoregulated1RM(s.weightKg, s.repsCompleted, s.rirLogged ?? 1).e1rm;
+        const mechLoad = computeEffectiveMechanicalLoadKg(exMeta, s.weightKg, bw);
+        const e1 = estimateAutoregulated1RM(mechLoad, s.repsCompleted, s.rirLogged ?? 1).e1rm;
         if (e1 > sessionMax1RM) {
           sessionMax1RM = e1;
           sessionBestSet = s;
+        }
+        if (s.repsCompleted <= 15 && e1 > sessionMax1RMLowModerateReps) {
+          sessionMax1RMLowModerateReps = e1;
         }
       } else if (s.repsCompleted > sessionMaxBwReps) {
         sessionMaxBwReps = s.repsCompleted;
@@ -328,8 +341,8 @@ export function evaluateSessionPRSummary(
       return;
     }
 
-    if (sessionMax1RM > baseline.maxE1RM + 0.4) {
-      const diff = Math.round((sessionMax1RM - baseline.maxE1RM) * 10) / 10;
+    if (sessionMax1RMLowModerateReps > baseline.maxE1RM + 0.4) {
+      const diff = Math.round((sessionMax1RMLowModerateReps - baseline.maxE1RM) * 10) / 10;
       events.push({
         id: `sum_1rm_${exId}`,
         type: 'E1RM_PR',
@@ -337,7 +350,7 @@ export function evaluateSessionPRSummary(
         exerciseName: exMeta.name,
         muscle: exMeta.primaryMuscle,
         headline: `PR de 1RM (+${diff} kg)`,
-        detailLabel: `${sessionBestSet.weightKg} kg × ${sessionBestSet.repsCompleted} reps (1RM ~${Math.round(sessionMax1RM)} kg)`,
+        detailLabel: `${sessionBestSet.weightKg} kg × ${sessionBestSet.repsCompleted} reps (1RM ~${Math.round(sessionMax1RMLowModerateReps)} kg)`,
         previousBestLabel: `${Math.round(baseline.maxE1RM)} kg`,
         newRankTier: curRank.tier,
         newRankLabel: curRank.fullLabel,

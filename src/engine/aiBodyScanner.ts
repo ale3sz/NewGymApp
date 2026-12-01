@@ -279,7 +279,7 @@ Evalúa de forma constructiva, científica y respetuosa:
 6) 3 observaciones visuales concretas sobre proporciones (clavículas/deltoides, cintura, brazos, piernas, densidad dorsal).
 7) Un plan accionable breve de hipertrofia de 2 oraciones.`;
 
-  const response = await fetch('https://generativelanguage.googleapis.com/v1/interactions', {
+  const response = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

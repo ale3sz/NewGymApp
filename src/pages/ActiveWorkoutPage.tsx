@@ -52,9 +52,11 @@ import {
   getSimplifiedGymMode,
   saveSimplifiedGymMode,
   getExerciseGoalPreference,
-  setExerciseGoalPreference
+  setExerciseGoalPreference,
+  getExerciseCustomWeightStep
 } from '../storage/storage';
 import { calculateNextSession } from '../engine/overloadAlgorithm';
+import { quantizeEquipmentWeight } from '../utils/weightQuantization';
 import {
   syncAutonomousDeload,
   dismissAutonomousDeload,
@@ -336,20 +338,23 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
       }
     };
 
-    window.addEventListener('pagehide', handleEmergencySave);
-    window.addEventListener('beforeunload', handleEmergencySave);
-    document.addEventListener('visibilitychange', () => {
+    const handleVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
         handleEmergencySave();
       } else if (document.visibilityState === 'visible') {
         handleAppResume();
       }
-    });
+    };
+
+    window.addEventListener('pagehide', handleEmergencySave);
+    window.addEventListener('beforeunload', handleEmergencySave);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('focus', handleAppResume);
 
     return () => {
       window.removeEventListener('pagehide', handleEmergencySave);
       window.removeEventListener('beforeunload', handleEmergencySave);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('focus', handleAppResume);
     };
   }, [routine?.id, workoutDay, completedSets, customDay, activeExerciseIndex, customTargetSets]);
@@ -611,35 +616,61 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
     if (!targetEx) return;
 
     const effectiveGoal = newGoal === 'auto' ? 'hipertrofia' : newGoal;
+    setExerciseGoalPreference(exerciseId, newGoal);
     const prescription = prescribeExerciseParameters(targetEx.name, targetEx.category, targetEx.primaryMuscle, effectiveGoal);
+    const updatedEx: Exercise = {
+      ...targetEx,
+      goal: newGoal,
+      targetRepsMin: prescription.targetRepsMin,
+      targetRepsMax: prescription.targetRepsMax,
+      targetRIR: prescription.targetRIR,
+      restSeconds: prescription.restSeconds,
+    };
 
     // Actualizar objetivos del ejercicio en el día activo
     setWorkoutDay((prev) => {
       if (!prev) return prev;
       return {
         ...prev,
-        exercises: prev.exercises.map((e) =>
-          e.id === exerciseId
-            ? {
-                ...e,
-                goal: newGoal,
-                targetRepsMin: prescription.targetRepsMin,
-                targetRepsMax: prescription.targetRepsMax,
-                targetRIR: prescription.targetRIR,
-                restSeconds: prescription.restSeconds,
-              }
-            : e
-        ),
+        exercises: prev.exercises.map((e) => (e.id === exerciseId ? updatedEx : e)),
       };
     });
 
-    // Actualizar inputs recomendados si aún no hay series registradas
+    // Actualizar inputs y carga proyectada por inversión de 1RM si aún no hay series registradas
     const existingSets = completedSets[exerciseId] || [];
     if (existingSets.length === 0) {
+      let projectedWeightStr = inputs[exerciseId]?.weight || (targetEx.category === 'corporal' ? '0' : '');
+      const prevSession = previousLogs[exerciseId];
+
+      if (prevSession && prevSession.length > 0 && targetEx.category !== 'corporal') {
+        const workingPrev = prevSession.filter((s) => !s.isWarmup && s.repsCompleted > 0 && s.weightKg > 0);
+        if (workingPrev.length > 0) {
+          const bestE1RM = Math.max(
+            ...workingPrev.map((s) => estimateAutoregulated1RM(s.weightKg, s.repsCompleted, s.rirLogged ?? 1).e1rm)
+          );
+          if (bestE1RM > 0) {
+            const targetVirtual = prescription.targetRepsMin + prescription.targetRIR;
+            const rawNewWeight = bestE1RM * Math.max(0.45, 1.0278 - 0.0278 * targetVirtual);
+            const customStep = getExerciseCustomWeightStep(exerciseId);
+            const quantized = quantizeEquipmentWeight(rawNewWeight, targetEx.category, equipment, 'nearest', customStep);
+            projectedWeightStr = quantized.toString();
+          }
+        }
+      } else if (targetEx.category !== 'corporal') {
+        const allLogs = getAllWorkoutLogs();
+        const inferred = inferWeightFromUserHistory(updatedEx, allLogs, completedSets, workoutDay.exercises);
+        if (inferred) {
+          const inferredRec = buildInferredRecommendationResult(inferred);
+          if (inferredRec.recommendedWeightKg > 0) {
+            projectedWeightStr = inferredRec.recommendedWeightKg.toString();
+          }
+        }
+      }
+
       setInputs((prev) => ({
         ...prev,
         [exerciseId]: {
-          weight: prev[exerciseId]?.weight || (targetEx.category === 'corporal' ? '0' : ''),
+          weight: projectedWeightStr,
           reps: prescription.targetRepsMin.toString(),
           rir: prescription.targetRIR.toString(),
         },
@@ -789,15 +820,9 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
       setTimeout(() => setAcuteFeedback(null), 6000);
     }
 
-    // Retroalimentar el motor de fatiga bayesiano con el tiempo real medido (solo series efectivas)
     const updatedWorkingSets = updated.filter((s) => !s.isWarmup);
-    if (!isWarmup && updatedWorkingSets.length >= 2) {
-      try {
-        recordObservedFatigue(exercise, updated, actualRest);
-      } catch (err) {
-        console.warn('Error al calibrar fatiga bayesiana:', err);
-      }
-    }
+    // Nota: La calibración bayesiana definitiva del ejercicio se ejecuta una única vez al finalizar la sesión (handleFinishDayWorkout)
+    // para evitar sobre-ponderar (double-counting) las primeras series en cada clic.
 
     // Actualizar análisis de fatiga aguda y determinar el descanso óptimo para el timer
     const updatedAcute = calculateAcuteSessionFatigue(updatedAllSets);
@@ -1196,12 +1221,16 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
 
     setWorkoutDay({ ...workoutDay, exercises: updatedExercises });
 
-    // Cargar inmediatamente el contexto del nuevo ejercicio
+    // Cargar inmediatamente el contexto histórico o inferencia biomecánica del nuevo ejercicio
+    const isDeloadOn = Boolean(activeDeload?.active);
     const allLogs = getAllWorkoutLogs();
     const prev = getLastSessionLogs(newExercise.id);
     if (prev && prev.length > 0) {
       setPreviousLogs((prevLogs) => ({ ...prevLogs, [newExercise.id]: prev }));
-      const rec = calculateNextSession(newExercise, prev, equipment);
+      let rec = calculateNextSession(newExercise, prev, equipment);
+      if (isDeloadOn && activeDeload) {
+        rec = applyDeloadToRecommendation(rec, newExercise, activeDeload, equipment);
+      }
       setRecommendations((r) => ({ ...r, [newExercise.id]: rec }));
       setInputs((inp) => ({
         ...inp,
@@ -1212,14 +1241,31 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
         },
       }));
     } else {
-      setInputs((inp) => ({
-        ...inp,
-        [newExercise.id]: {
-          weight: newExercise.category === 'corporal' ? '0' : '',
-          reps: prescription.targetRepsMin.toString(),
-          rir: prescription.targetRIR.toString(),
-        },
-      }));
+      const inferredPred = inferWeightFromUserHistory(newExercise, allLogs, completedSets, updatedExercises);
+      if (inferredPred) {
+        let inferredRec = buildInferredRecommendationResult(inferredPred);
+        if (isDeloadOn && activeDeload) {
+          inferredRec = applyDeloadToRecommendation(inferredRec, newExercise, activeDeload, equipment);
+        }
+        setRecommendations((r) => ({ ...r, [newExercise.id]: inferredRec }));
+        setInputs((inp) => ({
+          ...inp,
+          [newExercise.id]: {
+            weight: inferredRec.recommendedWeightKg.toString(),
+            reps: inferredRec.recommendedReps.toString(),
+            rir: inferredRec.recommendedRIR.toString(),
+          },
+        }));
+      } else {
+        setInputs((inp) => ({
+          ...inp,
+          [newExercise.id]: {
+            weight: newExercise.category === 'corporal' ? '0' : '',
+            reps: prescription.targetRepsMin.toString(),
+            rir: isDeloadOn && activeDeload ? activeDeload.targetRIR.toString() : prescription.targetRIR.toString(),
+          },
+        }));
+      }
     }
     const stag = analyzeExerciseStagnation(newExercise.id, newExercise.name, allLogs);
     setStagnationData((s) => ({ ...s, [newExercise.id]: stag }));
