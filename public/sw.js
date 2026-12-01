@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gymscience-pwa-v13';
+const CACHE_NAME = 'gymscience-pwa-v14';
 
 self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') {

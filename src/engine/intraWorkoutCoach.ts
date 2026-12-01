@@ -71,12 +71,14 @@ export function evaluateNextSetObjective(
   equipment?: GymEquipmentProfile,
   acuteModifier: number = 1.0,
   restSeconds: number = 90,
-  crossMuscleFatigueFactor?: number
+  crossMuscleFatigueFactor?: number,
+  isDeloadMode: boolean = false
 ): NextSetObjective {
   const workingSets = completedSets.filter((s) => !s.isWarmup);
   const currentSetCount = workingSets.length;
   const nextSetNumber = currentSetCount + 1;
   const effectiveTargetSets = targetSetsCount || exercise.targetSets || 3;
+  const effectiveTargetRIR = isDeloadMode ? Math.max(3, exercise.targetRIR) : exercise.targetRIR;
 
   // 1. Caso: Sin series registradas aún
   if (completedSets.length === 0) {
@@ -87,11 +89,15 @@ export function evaluateNextSetObjective(
       targetRepsMin: exercise.targetRepsMin,
       targetRepsMax: exercise.targetRepsMax,
       targetReps: exercise.targetRepsMin,
-      targetRIR: exercise.targetRIR,
-      badgeLabel: 'SERIE 1: CALIBRACIÓN BASE',
-      badgeColor: 'red',
-      headline: 'Serie 1: Apertura con técnica estricta',
-      advice: `Inicia con tu carga objetivo buscando entre ${exercise.targetRepsMin} y ${exercise.targetRepsMax} reps. Detén la serie dejando ${exercise.targetRIR} reps en reserva (RIR ${exercise.targetRIR}).`,
+      targetRIR: effectiveTargetRIR,
+      badgeLabel: isDeloadMode ? 'MODO DESCARGA • SERIE 1 CONTROLADA' : 'SERIE 1: CALIBRACIÓN BASE',
+      badgeColor: isDeloadMode ? 'sky' : 'red',
+      headline: isDeloadMode
+        ? 'Serie 1 de Descarga: Técnica impecable y baja fatiga'
+        : 'Serie 1: Apertura con técnica estricta',
+      advice: isDeloadMode
+        ? `Estás en Semana de Descarga. Usa la carga reducida buscando ${exercise.targetRepsMin}–${exercise.targetRepsMax} reps fluidas dejando ${effectiveTargetRIR} reps en reserva (RIR ${effectiveTargetRIR}).`
+        : `Inicia con tu carga objetivo buscando entre ${exercise.targetRepsMin} y ${exercise.targetRepsMax} reps. Detén la serie dejando ${effectiveTargetRIR} reps en reserva (RIR ${effectiveTargetRIR}).`,
       isDeloadDrop: false,
     };
   }
@@ -107,9 +113,9 @@ export function evaluateNextSetObjective(
       targetRepsMin: exercise.targetRepsMin,
       targetRepsMax: exercise.targetRepsMax,
       targetReps: exercise.targetRepsMin,
-      targetRIR: exercise.targetRIR,
+      targetRIR: effectiveTargetRIR,
       badgeLabel: 'CALENTAMIENTO LISTO • INICIAR SERIE 1 EFECTIVA',
-      badgeColor: 'emerald',
+      badgeColor: isDeloadMode ? 'sky' : 'emerald',
       headline: 'Potenciación neuronal completada (0 fatiga acumulada)',
       advice: `Registraste ${completedSets.length} ${completedSets.length === 1 ? 'serie' : 'series'} de aproximación (última con ${lastWarmup.weightKg} kg). Estas series no descuentan de tus ${effectiveTargetSets} series de trabajo. Carga ahora tu peso efectivo para la Serie 1.`,
       isDeloadDrop: false,
@@ -150,7 +156,7 @@ export function evaluateNextSetObjective(
 
   // 2. CASO: VOLUMEN DE SERIES PRESCRITO COMPLETADO (ej. 3 de 3 series)
   if (currentSetCount >= effectiveTargetSets) {
-    if (isTooLight) {
+    if (isTooLight && !isDeloadMode) {
       const solved = solveOptimalNextSetWeight(
         exercise,
         workingSets,
@@ -205,9 +211,28 @@ export function evaluateNextSetObjective(
       };
     }
 
-    // Completado óptimo estándar
+    // Completado óptimo estándar (o descarga completada)
     const pred = predictNextSetReps(exercise, workingSets, currentWeight, 120, 0, acuteModifier, undefined, crossMuscleFatigueFactor);
     const boundedTargetReps = Math.min(exercise.targetRepsMax, Math.max(exercise.targetRepsMin, pred.predictedReps || lastSet.repsCompleted));
+    if (isDeloadMode) {
+      return {
+        nextSetNumber,
+        action: 'COMPLETED',
+        recommendedWeightKg: currentWeight,
+        targetRepsMin: exercise.targetRepsMin,
+        targetRepsMax: exercise.targetRepsMax,
+        targetReps: boundedTargetReps,
+        targetRIR: effectiveTargetRIR,
+        badgeLabel: 'DESCARGA COMPLETADA',
+        badgeColor: 'sky',
+        headline: `¡Volumen de descarga (${effectiveTargetSets} series) completado!`,
+        advice: `Excelente control en ${currentWeight} kg. Es normal que la carga se haya sentido liviana; completaste el estímulo de mantenimiento sin acumular fatiga. Pasa al siguiente ejercicio sin subir peso.`,
+        isDeloadDrop: false,
+        predictedReps: boundedTargetReps,
+        confidencePercent: pred.confidencePercent,
+        modelBasisExplanation: pred.basisExplanation,
+      };
+    }
     return {
       nextSetNumber,
       action: 'COMPLETED',
@@ -215,7 +240,7 @@ export function evaluateNextSetObjective(
       targetRepsMin: exercise.targetRepsMin,
       targetRepsMax: exercise.targetRepsMax,
       targetReps: boundedTargetReps,
-      targetRIR: exercise.targetRIR,
+      targetRIR: effectiveTargetRIR,
       badgeLabel: 'EJERCICIO COMPLETADO',
       badgeColor: 'emerald',
       headline: `¡Objetivo de ${effectiveTargetSets} series alcanzado!`,
@@ -229,8 +254,31 @@ export function evaluateNextSetObjective(
 
   // 3. CASO: ENTRE SERIES (Serie 1 -> Serie 2, Serie 2 -> Serie 3)
 
-  // Subcaso A: La carga está exageradamente liviana (subir peso)
-  if (isTooLight) {
+  // Subcaso A0: En Semana de Descarga, una serie fácil / poca exigencia es exactamente el objetivo -> NUNCA subir peso
+  if (isDeloadMode && isTooLight) {
+    const pred = predictNextSetReps(exercise, workingSets, currentWeight, safeRest, 0, acuteModifier, undefined, crossMuscleFatigueFactor);
+    const boundedDeloadReps = Math.min(exercise.targetRepsMax, Math.max(exercise.targetRepsMin, pred.predictedReps || exercise.targetRepsMin));
+    return {
+      nextSetNumber,
+      action: 'MAINTAIN',
+      recommendedWeightKg: currentWeight,
+      targetRepsMin: exercise.targetRepsMin,
+      targetRepsMax: exercise.targetRepsMax,
+      targetReps: boundedDeloadReps,
+      targetRIR: effectiveTargetRIR,
+      badgeLabel: `MODO DESCARGA: MANTENER ${currentWeight} KG`,
+      badgeColor: 'sky',
+      headline: `Mantén ${currentWeight} kg controlado (RIR ${effectiveTargetRIR})`,
+      advice: `Estás en Semana de Descarga: es completamente normal que ${currentWeight} kg se sienta liviano (${lastSet.repsCompleted} reps @ RIR ${lastSet.rirLogged}). No subas el peso ni busques el fallo hoy; mantén esta carga con ${effectiveTargetRIR}–4 reps en reserva para disipar fatiga y supercompensar.`,
+      isDeloadDrop: false,
+      predictedReps: boundedDeloadReps,
+      confidencePercent: pred.confidencePercent,
+      modelBasisExplanation: pred.basisExplanation,
+    };
+  }
+
+  // Subcaso A: La carga está exageradamente liviana (subir peso) — solo fuera de descarga
+  if (isTooLight && !isDeloadMode) {
     const solved = solveOptimalNextSetWeight(
       exercise,
       workingSets,
@@ -349,6 +397,30 @@ export function evaluateNextSetObjective(
 
   // Comportamiento óptimo: Mantener carga (Straight Sets)
   const boundedMaintainReps = Math.min(exercise.targetRepsMax, Math.max(exercise.targetRepsMin - 2, pred.predictedReps));
+  if (isDeloadMode) {
+    const pushedTooHard = (lastSet.rirLogged ?? 3) <= 1;
+    return {
+      nextSetNumber,
+      action: 'MAINTAIN',
+      recommendedWeightKg: currentWeight,
+      targetRepsMin: exercise.targetRepsMin,
+      targetRepsMax: exercise.targetRepsMax,
+      targetReps: boundedMaintainReps,
+      targetRIR: effectiveTargetRIR,
+      badgeLabel: `MODO DESCARGA: MANTENER ${currentWeight} KG`,
+      badgeColor: 'sky',
+      headline: pushedTooHard
+        ? `Frena un poco en Serie ${nextSetNumber} (RIR ${effectiveTargetRIR}+)`
+        : `Descarga controlada: Mantén ${currentWeight} kg para Serie ${nextSetNumber}`,
+      advice: pushedTooHard
+        ? `Registraste RIR ${lastSet.rirLogged} en Semana de Descarga. Mantén ${currentWeight} kg (o baja un escalón si se siente pesado) pero frena antes dejando ${effectiveTargetRIR}–4 reps en reserva para que la descarga recupere tu SNC.`
+        : `Mantén los ${currentWeight} kg en Serie ${nextSetNumber} buscando ~${boundedMaintainReps} reps fluidas con RIR ${effectiveTargetRIR}. El objetivo hoy es conservar técnica y disipar fatiga, no subir carga.`,
+      isDeloadDrop: false,
+      predictedReps: boundedMaintainReps,
+      confidencePercent: pred.confidencePercent,
+      modelBasisExplanation: pred.basisExplanation,
+    };
+  }
   return {
     nextSetNumber,
     action: 'MAINTAIN',
@@ -356,11 +428,11 @@ export function evaluateNextSetObjective(
     targetRepsMin: exercise.targetRepsMin,
     targetRepsMax: exercise.targetRepsMax,
     targetReps: boundedMaintainReps,
-    targetRIR: exercise.targetRIR,
+    targetRIR: effectiveTargetRIR,
     badgeLabel: `MANTENER PESO (${currentWeight} KG)`,
     badgeColor: 'emerald',
     headline: `Excelente control: Mantén la carga para Serie ${nextSetNumber}`,
-    advice: `Mantén los ${currentWeight} kg. Hiciste ${lastSet.repsCompleted} reps con RIR ${lastSet.rirLogged}. El modelo proyecta ~${boundedMaintainReps} reps con RIR ${exercise.targetRIR} tras ${safeRest}s de descanso. La fatiga inter-serie de 1-2 reps es normal; concéntrate en reclutamiento motor puro.${
+    advice: `Mantén los ${currentWeight} kg. Hiciste ${lastSet.repsCompleted} reps con RIR ${lastSet.rirLogged}. El modelo proyecta ~${boundedMaintainReps} reps con RIR ${effectiveTargetRIR} tras ${safeRest}s de descanso. La fatiga inter-serie de 1-2 reps es normal; concéntrate en reclutamiento motor puro.${
       lastSet.restExtensionRatio && lastSet.restExtensionRatio >= 1.20
         ? ` (Registrado descanso extendido de ${lastSet.actualRestSeconds}s).`
         : ''

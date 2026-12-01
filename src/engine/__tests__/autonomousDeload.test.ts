@@ -6,6 +6,7 @@ import {
   applyDeloadToRecommendation,
 } from '../deloadDetector';
 import { analyzeExerciseStagnation } from '../stagnationEngine';
+import { evaluateNextSetObjective } from '../intraWorkoutCoach';
 import {
   saveWorkoutSession,
   getLastSessionLogs,
@@ -161,5 +162,52 @@ describe('Autonomous Deload System & Data Shielding', () => {
     const state = syncAutonomousDeload(logs, days, eightDaysLater);
 
     expect(state?.active ?? false).toBe(false);
+  });
+
+  it('el Coach en Vivo NUNCA debe mandar subir peso en Semana de Descarga ante series fáciles o con RIR alto', () => {
+    const exercise = {
+      id: 'aperturas_polea',
+      name: 'Aperturas en Polea',
+      primaryMuscle: 'pecho' as const,
+      category: 'polea' as const,
+      targetSets: 2,
+      targetRepsMin: 10,
+      targetRepsMax: 12,
+      targetRIR: 2,
+    };
+
+    // Serie 1 muy fácil (14 reps con RIR 4 en rango 10-12)
+    const easySet = [{ setNumber: 1, weightKg: 30, repsCompleted: 14, rirLogged: 4 }];
+
+    // Fuera de descarga SÍ recomienda subir peso
+    const normalObj = evaluateNextSetObjective(exercise, easySet, 2, undefined, 1.0, 90, undefined, false);
+    expect(normalObj.action).toBe('INCREASE_WEIGHT');
+    expect(normalObj.recommendedWeightKg).toBeGreaterThan(30);
+
+    // En modo descarga NUNCA recomienda subir peso, mantiene 30 kg y RIR >= 3
+    const deloadObj = evaluateNextSetObjective(exercise, easySet, 2, undefined, 1.0, 90, undefined, true);
+    expect(deloadObj.action).toBe('MAINTAIN');
+    expect(deloadObj.recommendedWeightKg).toBe(30);
+    expect(deloadObj.targetRIR).toBeGreaterThanOrEqual(3);
+    expect(deloadObj.badgeColor).toBe('sky');
+
+    // Al completar todas las series objetivo en descarga tampoco debe sugerir subir peso
+    const completedEasySets = [
+      { setNumber: 1, weightKg: 30, repsCompleted: 14, rirLogged: 4 },
+      { setNumber: 2, weightKg: 30, repsCompleted: 14, rirLogged: 4 },
+    ];
+    const completedDeloadObj = evaluateNextSetObjective(
+      exercise,
+      completedEasySets,
+      2,
+      undefined,
+      1.0,
+      90,
+      undefined,
+      true
+    );
+    expect(completedDeloadObj.action).toBe('COMPLETED');
+    expect(completedDeloadObj.recommendedWeightKg).toBe(30);
+    expect(completedDeloadObj.badgeLabel).toBe('DESCARGA COMPLETADA');
   });
 });

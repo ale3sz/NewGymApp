@@ -824,7 +824,8 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
       equipment,
       updatedAcute.acuteModifier,
       restForNextSet,
-      crossInfo.factor
+      crossInfo.factor,
+      Boolean(activeDeload?.active)
     );
     if (nextObj.action !== 'COMPLETED' && nextObj.recommendedWeightKg > 0) {
       setInputs((prev) => ({
@@ -979,7 +980,9 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
         targetSetsForEx,
         equipment,
         updatedAcute.acuteModifier,
-        activeRest
+        activeRest,
+        undefined,
+        Boolean(activeDeload?.active)
       );
       if (nextObj.action !== 'COMPLETED' && nextObj.recommendedWeightKg > 0) {
         setInputs((prev) => ({
@@ -1753,6 +1756,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
                     onOpenSuperset={() => handleOpenSupersetModal(exercise)}
                     onRemoveExercise={() => handleConfirmRemoveExercise(exercise)}
                     isSimplifiedMode={isSimplifiedMode}
+                    isDeloadActive={Boolean(activeDeload?.active)}
                     onGoalChange={(newGoal) => handleExerciseGoalChange(exercise.id, newGoal)}
                   />
                 </div>
@@ -1834,6 +1838,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
                   onOpenSuperset={() => handleOpenSupersetModal(exercise)}
                   onRemoveExercise={() => handleConfirmRemoveExercise(exercise)}
                   isSimplifiedMode={isSimplifiedMode}
+                  isDeloadActive={Boolean(activeDeload?.active)}
                   onGoalChange={(newGoal) => handleExerciseGoalChange(exercise.id, newGoal)}
                 />
               </div>
