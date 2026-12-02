@@ -573,18 +573,30 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
   };
 
   const handleRejectDeloadInWorkout = () => {
-    const ok = window.confirm(
-      '¿Seguro que querés rechazar la Semana de Descarga bajo tu propio riesgo?\n\nSe restaurarán tus pesos completos y todas las series normales para hoy.'
-    );
-    if (!ok) return;
-    const dismissed = dismissAutonomousDeload(5);
+    const dismissed = dismissAutonomousDeload(14);
     setActiveDeload(dismissed);
+    setCustomTargetSets({});
     if (workoutDay) {
       // Restaurar el día original desde la rutina si corresponde
       const originalDay = availableDays.find((d) => d.id === workoutDay.id) || workoutDay;
       setWorkoutDay(originalDay);
       loadExerciseContexts(originalDay, dismissed, true);
+      const totalSets = Object.values(completedSets).reduce((sum, s) => sum + (s?.length || 0), 0);
+      if (totalSets > 0) {
+        saveActiveWorkoutDraft({
+          routineId: routine?.id || 'default_routine',
+          dayId: originalDay.id,
+          dayName: originalDay.name,
+          completedSets,
+          customDay: customDay || undefined,
+          activeExerciseIndex,
+          customTargetSets: {},
+          timestamp: new Date().toISOString(),
+        });
+      }
     }
+    setAcuteFeedback('✅ Modo Descarga desactivado. Se restauraron tus pesos y series normales.');
+    setTimeout(() => setAcuteFeedback(null), 5000);
   };
 
   const handleInputChange = (exerciseId: string, field: 'weight' | 'reps' | 'rir', val: string) => {
@@ -1530,6 +1542,17 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
             </div>
           )}
 
+          {activeDeload?.active && (
+            <button
+              type="button"
+              onClick={handleRejectDeloadInWorkout}
+              className="flex items-center space-x-1 px-2.5 py-1.5 rounded-xl bg-rose-600/20 hover:bg-rose-600/35 border border-rose-500/50 text-rose-200 text-xs font-black transition active:scale-95 shrink-0"
+              title="Desactivar Modo Descarga y volver a pesos normales"
+            >
+              <span>Descarga OFF</span>
+            </button>
+          )}
+
           {!originalGymDayBeforeHome ? (
             <button
               type="button"
@@ -1584,9 +1607,9 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
           <button
             type="button"
             onClick={handleRejectDeloadInWorkout}
-            className="px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-rose-950/70 border border-zinc-700 hover:border-rose-500/40 text-zinc-300 hover:text-rose-300 text-[11px] font-bold transition shrink-0 self-start sm:self-center"
+            className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-rose-600/25 hover:bg-rose-600/40 border border-rose-500/50 text-rose-100 text-xs font-black transition active:scale-95 shrink-0 self-start sm:self-center"
           >
-            Rechazar descarga (bajo mi riesgo)
+            Desactivar Descarga
           </button>
         </div>
       )}
