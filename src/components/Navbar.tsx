@@ -16,11 +16,14 @@ import {
   Settings,
   ArrowLeft,
   X,
-  Camera
+  Camera,
+  Cloud
 } from 'lucide-react';
 import { AppTab } from '../types';
 import { exportBackupData, importBackupData, resetAllData } from '../storage/storage';
 import { logoImg } from '../constants/brandAssets';
+import { CloudSyncModal } from './CloudSyncModal';
+import { isCloudSyncReady } from '../utils/cloudSync';
 
 interface NavbarProps {
   currentTab: AppTab;
@@ -41,6 +44,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   const menuRef = useRef<HTMLDivElement>(null);
   const [isOnline, setIsOnline] = useState<boolean>(typeof navigator !== 'undefined' ? navigator.onLine : true);
   const [menuOpen, setMenuOpen] = useState<boolean>(false);
+  const [cloudSyncOpen, setCloudSyncOpen] = useState<boolean>(false);
+  const [cloudSyncActive, setCloudSyncActive] = useState<boolean>(() => isCloudSyncReady());
 
   useEffect(() => {
     const handleOnline = () => setIsOnline(true);
@@ -334,6 +339,25 @@ export const Navbar: React.FC<NavbarProps> = ({
                     type="button"
                     onClick={() => {
                       setMenuOpen(false);
+                      setCloudSyncOpen(true);
+                    }}
+                    className="w-full flex items-center justify-between px-3 py-2.5 text-xs font-semibold text-zinc-200 hover:bg-zinc-900 transition text-left"
+                  >
+                    <span className="flex items-center space-x-2.5">
+                      <Cloud className="w-4 h-4 text-sky-400 shrink-0" />
+                      <span>Auto-Sync Google Drive</span>
+                    </span>
+                    {cloudSyncActive && (
+                      <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                        ON
+                      </span>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
                       handleExportBackup();
                     }}
                     className="w-full flex items-center space-x-2.5 px-3 py-2.5 text-xs font-semibold text-zinc-200 hover:bg-zinc-900 transition text-left"
@@ -416,6 +440,13 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </div>
       )}
+      <CloudSyncModal
+        isOpen={cloudSyncOpen}
+        onClose={() => {
+          setCloudSyncOpen(false);
+          setCloudSyncActive(isCloudSyncReady());
+        }}
+      />
     </>
   );
 };

@@ -71,6 +71,7 @@ import { estimateAutoregulated1RM, calculateEffectiveReps } from '../utils/formu
 import { evaluateNextSetObjective } from '../engine/intraWorkoutCoach';
 import { getWorkoutDayBadge } from '../constants/brandAssets';
 import { useSessionDraft } from '../hooks/useSessionDraft';
+import { isCloudSyncReady, syncBackupToGoogleDrive } from '../utils/cloudSync';
 import {
   recordObservedFatigue,
   getPrescribedOptimalRest,
@@ -1336,6 +1337,11 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
 
     // Purgar borrador transaccional completado
     clearActiveWorkoutDraft();
+
+    // Auto-sync silencioso en segundo plano a Google Drive (solo si el usuario lo activó)
+    if (isCloudSyncReady()) {
+      void syncBackupToGoogleDrive('workout_completed');
+    }
 
     // Fire celebratory confetti!
     try {
