@@ -123,9 +123,10 @@ export const BodyEvolutionPage: React.FC<BodyEvolutionPageProps> = ({ onNavigate
   );
   const [afterPhotoId, setAfterPhotoId] = useState<string>(photos[0]?.id || '');
 
+  const allLogs = useMemo(() => getAllWorkoutLogs(), [measurements.length, scans.length]);
   const symmetryReport = useMemo(
-    () => computeSymmetryGlobalReport(getAllWorkoutLogs(), profile),
-    [profile]
+    () => computeSymmetryGlobalReport(allLogs, profile),
+    [allLogs, profile]
   );
 
   const latestScan = scans[0] || null;

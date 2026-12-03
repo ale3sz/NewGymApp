@@ -4,6 +4,7 @@ import {
   SymmetryGlobalReport,
 } from '../types';
 import { RANK_TIER_SPECS } from '../engine/symmetryRankEngine';
+import { formatLocalDateKey } from './dates';
 
 export interface ShareableWorkoutCardPayload {
   routineName: string;
@@ -285,7 +286,7 @@ export async function shareOrDownloadWorkoutCard(
     if (!blob) return 'error';
 
     const safeDay = payload.dayName.toLowerCase().replace(/[^a-z0-9]+/g, '_');
-    const fileName = `gymscience_${safeDay}_${new Date().toISOString().slice(0, 10)}.png`;
+    const fileName = `gymscience_${safeDay}_${formatLocalDateKey(new Date())}.png`;
     const file = new File([blob], fileName, { type: 'image/png' });
 
     if (

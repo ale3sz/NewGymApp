@@ -761,7 +761,10 @@ export const RoutinesPage: React.FC<RoutinesPageProps> = ({
                   <option value="hombros">Hombros</option>
                   <option value="biceps">Bíceps</option>
                   <option value="triceps">Tríceps</option>
+                  <option value="pantorrillas">Pantorrillas / Gemelos</option>
                   <option value="abdomen">Abdomen</option>
+                  <option value="antebrazos">Antebrazos</option>
+                  <option value="aductores">Aductores</option>
                 </select>
                 <select
                   value={customExerciseCat}

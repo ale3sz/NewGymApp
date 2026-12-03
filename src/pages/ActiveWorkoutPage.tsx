@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   CheckCircle2,
   ChevronDown,
@@ -53,7 +53,8 @@ import {
   saveSimplifiedGymMode,
   getExerciseGoalPreference,
   setExerciseGoalPreference,
-  getExerciseCustomWeightStep
+  getExerciseCustomWeightStep,
+  setLastActiveTab
 } from '../storage/storage';
 import { calculateNextSession } from '../engine/overloadAlgorithm';
 import { quantizeEquipmentWeight } from '../utils/weightQuantization';
@@ -208,6 +209,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
   // Victory / Completion Modal
   const [showCompletionModal, setShowCompletionModal] = useState<boolean>(false);
   const [completionSummary, setCompletionSummary] = useState<WorkoutSummaryData | null>(null);
+  const isSessionFinalizedRef = useRef<boolean>(false);
 
   const {
     draftRestoredNotification,
@@ -310,6 +312,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
   // Protección del ciclo de vida móvil (Anti-reseteo al salir de la app, bloquear pantalla o cambiar de app)
   useEffect(() => {
     const handleEmergencySave = () => {
+      if (isSessionFinalizedRef.current) return;
       if (!workoutDay || !completedSets) return;
       const totalSets = Object.values(completedSets).reduce((sum, s) => sum + (s?.length || 0), 0);
       if (totalSets > 0) {
@@ -327,6 +330,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
     };
 
     const handleAppResume = () => {
+      if (isSessionFinalizedRef.current) return;
       if (document.visibilityState === 'visible') {
         const draft = getActiveWorkoutDraft();
         if (draft && draft.dayId === workoutDay?.id && draft.completedSets) {
@@ -363,10 +367,18 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
   const handleSelectDay = (dayId: string) => {
     const targetDay = availableDays.find((d) => d.id === dayId);
     if (targetDay) {
+      isSessionFinalizedRef.current = false;
       setSelectedDayId(dayId);
       setWorkoutDay(targetDay);
       setActiveExerciseIndex(0);
-      loadExerciseContexts(targetDay);
+      const draft = getActiveWorkoutDraft();
+      if (draft && draft.dayId === dayId && draft.completedSets) {
+        setCompletedSets(draft.completedSets);
+      } else {
+        const unfinished = getUnfinishedSessionLogsToday(dayId);
+        setCompletedSets(unfinished || {});
+      }
+      loadExerciseContexts(targetDay, undefined, true);
     }
   };
 
@@ -692,6 +704,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
   };
 
   const handleAddSet = (exercise: Exercise, exerciseIndex: number, isWarmup: boolean = false) => {
+    isSessionFinalizedRef.current = false;
     const cur = inputs[exercise.id];
     const isBodyweight = exercise.category === 'corporal';
     const weightVal = cur?.weight ?? '';
@@ -982,6 +995,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
   };
 
   const handleUpdateSet = (exerciseId: string, setIndex: number, updatedFields: Partial<SetLog>) => {
+    isSessionFinalizedRef.current = false;
     const curSets = completedSets[exerciseId] || [];
     const updated = curSets.map((s, idx) => (idx === setIndex ? { ...s, ...updatedFields } : s));
     const updatedAll = { ...completedSets, [exerciseId]: updated };
@@ -1036,6 +1050,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
   };
 
   const handleDeleteSet = (exerciseId: string, setIndex: number) => {
+    isSessionFinalizedRef.current = false;
     const curSets = completedSets[exerciseId] || [];
     const updated = curSets
       .filter((_, idx) => idx !== setIndex)
@@ -1219,20 +1234,32 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
 
   const handleSelectSubstitute = (substitute: CatalogExercise) => {
     if (!workoutDay || !exerciseToSubstitute) return;
+    const oldId = exerciseToSubstitute.id;
 
     const prescription = prescribeExerciseParameters(substitute.name, substitute.category, substitute.primaryMuscle);
     const newExercise: Exercise = {
       ...substitute,
+      targetSets: exerciseToSubstitute.targetSets || prescription.targetSets,
       targetRepsMin: prescription.targetRepsMin,
       targetRepsMax: prescription.targetRepsMax,
       targetRIR: prescription.targetRIR,
     };
 
     const updatedExercises = workoutDay.exercises.map((ex) =>
-      ex.id === exerciseToSubstitute.id ? newExercise : ex
+      ex.id === oldId ? newExercise : ex
     );
 
     setWorkoutDay({ ...workoutDay, exercises: updatedExercises });
+
+    // Si el ejercicio sustituido no sigue en el día, limpiar sus series huérfanas de esta sesión
+    let baseCompletedSets = completedSets;
+    if (oldId !== newExercise.id && completedSets[oldId] && !updatedExercises.some((e) => e.id === oldId)) {
+      const cleaned = { ...completedSets };
+      delete cleaned[oldId];
+      baseCompletedSets = cleaned;
+      setCompletedSets(cleaned);
+      removeExerciseSessionToday(oldId, workoutDay.id);
+    }
 
     // Cargar inmediatamente el contexto histórico o inferencia biomecánica del nuevo ejercicio
     const isDeloadOn = Boolean(activeDeload?.active);
@@ -1254,7 +1281,7 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
         },
       }));
     } else {
-      const inferredPred = inferWeightFromUserHistory(newExercise, allLogs, completedSets, updatedExercises);
+      const inferredPred = inferWeightFromUserHistory(newExercise, allLogs, baseCompletedSets, updatedExercises);
       if (inferredPred) {
         let inferredRec = buildInferredRecommendationResult(inferredPred);
         if (isDeloadOn && activeDeload) {
@@ -1296,25 +1323,38 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
       return;
     }
 
+    const exercisesWithWorkingSets = exercisesWithSets.filter((id) =>
+      (completedSets[id] || []).some((s) => !s.isWarmup)
+    );
+
+    if (exercisesWithWorkingSets.length === 0) {
+      alert('Solo registraste series de calentamiento. Registra al menos una serie efectiva de trabajo antes de finalizar.');
+      return;
+    }
+
+    // Marcar sesión como finalizada ANTES de efectos secundarios para bloquear cualquier guardado fantasma en pagehide/visibilitychange
+    isSessionFinalizedRef.current = true;
+
     let totalSetsSum = 0;
     let totalTonnage = 0;
     let totalEffectiveSum = 0;
     let totalRirSum = 0;
 
-    // Save logs per exercise cleanly without duplicate
+    // Guardar registros por ejercicio contabilizando solo series efectivas (no calentamiento) en las métricas del día
     exercisesWithSets.forEach((exId) => {
       const sets = completedSets[exId];
-      totalSetsSum += sets.length;
-      sets.forEach((s) => {
+      const workingSets = sets.filter((s) => !s.isWarmup);
+      totalSetsSum += workingSets.length;
+      workingSets.forEach((s) => {
         totalTonnage += s.weightKg * s.repsCompleted;
         totalEffectiveSum += s.effectiveReps || 0;
         totalRirSum += s.rirLogged;
       });
       saveWorkoutSession(exId, sets, undefined, workoutDay.id, Boolean(activeDeload?.active));
-      
+
       // Calibración final del perfil de fatiga adaptativo
       const exObj = workoutDay.exercises.find((e) => e.id === exId);
-      if (exObj && sets.length >= 2) {
+      if (exObj && workingSets.length >= 2) {
         try {
           recordObservedFatigue(exObj, sets, timerSeconds || 90);
         } catch (err) {
@@ -1332,11 +1372,16 @@ export const ActiveWorkoutPage: React.FC<ActiveWorkoutPageProps> = ({
       dayName: workoutDay.name,
       primaryMuscles,
       totalSets: totalSetsSum,
-      completedExerciseIds: exercisesWithSets,
+      completedExerciseIds: exercisesWithWorkingSets,
     });
 
-    // Purgar borrador transaccional completado
-    clearActiveWorkoutDraft();
+    // Purgar borrador transaccional completado y actualizar pestaña activa de inmediato
+    // para que si el usuario cierra la app o comparte la tarjeta desde el modal, no reabra el entrenamiento
+    clearDraft();
+    setLastActiveTab('dashboard');
+    if (typeof window !== 'undefined' && window.location.hash === '#active-workout') {
+      window.history.replaceState(null, '', '#dashboard');
+    }
 
     // Auto-sync silencioso en segundo plano a Google Drive (solo si el usuario lo activó)
     if (isCloudSyncReady()) {

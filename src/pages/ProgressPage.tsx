@@ -35,6 +35,7 @@ import { EXERCISE_CATALOG } from '../data/exerciseCatalog';
 import { analyzeExerciseStagnation } from '../engine/stagnationEngine';
 import { inferBiomechanicalProfile } from '../engine/biomechanicsEngine';
 import { estimateAutoregulated1RM } from '../utils/formulas';
+import { formatLocalDateKey } from '../utils/dates';
 import {
   predictWeightFromReferenceLift,
   inferWeightFromUserHistory,
@@ -403,10 +404,10 @@ export const ProgressPage: React.FC<ProgressPageProps> = ({ onNavigate }) => {
 
   // ==================== 1. DATOS PARA EL GRÁFICO GENERAL (PROGRESO RELATIVO REAL) ====================
   const globalTimelineData = useMemo(() => {
-    // Ordenar cronológicamente para fijar la línea base (0%) de cada ejercicio en su primera sesión
+    // Ordenar cronológicamente por fecha local para fijar la línea base (0%) de cada ejercicio en su primera sesión
     const sortedLogs = [...rawLogs].sort((a, b) => {
-      const da = a.dateKey || (a.date || '').slice(0, 10);
-      const db = b.dateKey || (b.date || '').slice(0, 10);
+      const da = a.dateKey || formatLocalDateKey(a.date);
+      const db = b.dateKey || formatLocalDateKey(b.date);
       return da.localeCompare(db);
     });
 
@@ -418,7 +419,7 @@ export const ProgressPage: React.FC<ProgressPageProps> = ({ onNavigate }) => {
 
     for (const log of sortedLogs) {
       if (log.isDeload) continue;
-      const dateKey = log.dateKey || (log.date || '').slice(0, 10) || 'Sesión';
+      const dateKey = log.dateKey || formatLocalDateKey(log.date) || 'Sesión';
       const workingSets = (log.sets || []).filter((s) => !s.isWarmup && !s.isDeload && s.repsCompleted > 0);
       if (workingSets.length === 0) continue;
 
@@ -498,8 +499,8 @@ export const ProgressPage: React.FC<ProgressPageProps> = ({ onNavigate }) => {
   // ==================== 2. DATOS INDIVIDUALES POR MÚSCULO (PROGRESO RELATIVO) ====================
   const selectedMuscleData = useMemo(() => {
     const sortedLogs = [...rawLogs].sort((a, b) => {
-      const da = a.dateKey || (a.date || '').slice(0, 10);
-      const db = b.dateKey || (b.date || '').slice(0, 10);
+      const da = a.dateKey || formatLocalDateKey(a.date);
+      const db = b.dateKey || formatLocalDateKey(b.date);
       return da.localeCompare(db);
     });
 
@@ -535,7 +536,7 @@ export const ProgressPage: React.FC<ProgressPageProps> = ({ onNavigate }) => {
       const workingSets = (log.sets || []).filter((s) => !s.isWarmup && !s.isDeload && s.repsCompleted > 0);
       if (workingSets.length === 0) continue;
 
-      const dateKey = log.dateKey || (log.date || '').slice(0, 10) || 'Sesión';
+      const dateKey = log.dateKey || formatLocalDateKey(log.date) || 'Sesión';
       const setFactor = isSecondary ? 0.5 : 1;
 
       // Encontrar la Mejor Serie Real (Top Set) de este ejercicio en esta sesión

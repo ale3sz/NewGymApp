@@ -17,7 +17,7 @@ import {
 import { INITIAL_PRESET_ROUTINES, MI_RUTINA_PPL_OPTIMIZADA } from '../data/routines';
 import { DEFAULT_EQUIPMENT } from '../constants/equipment';
 import { EXERCISE_CATALOG } from '../data/exerciseCatalog';
-import { formatLocalDateKey } from '../utils/dates';
+import { formatLocalDateKey, parseSafeLocalDate } from '../utils/dates';
 
 const WORKOUT_LOGS_KEY = 'gymscience_logs';
 const COMPLETED_DAYS_KEY = 'gymscience_completed_days';
@@ -92,7 +92,7 @@ export function saveWorkoutSession(
 ): boolean {
   try {
     const logs = getAllWorkoutLogs();
-    const dateObj = customDate ? new Date(customDate) : new Date();
+    const dateObj = customDate ? parseSafeLocalDate(customDate) : new Date();
     const dateStr = dateObj.toISOString();
     const dateKey = formatLocalDateKey(dateObj);
 
@@ -185,7 +185,7 @@ export function getCompletedDaysLogs(): CompletedDayLog[] {
 
 export function saveCompletedDayLog(log: Omit<CompletedDayLog, 'id' | 'date' | 'dateKey'> & { customDate?: string }): CompletedDayLog {
   const existingLogs = getCompletedDaysLogs();
-  const now = log.customDate ? new Date(log.customDate) : new Date();
+  const now = log.customDate ? parseSafeLocalDate(log.customDate) : new Date();
   const dateStr = now.toISOString();
   const dateKey = formatLocalDateKey(now);
 
@@ -371,6 +371,10 @@ export interface FullBackupPayload {
   equipment: GymEquipmentProfile;
   customCatalog: CatalogExercise[];
   exerciseWeightSteps?: Record<string, number>;
+  exerciseGoals?: Record<string, 'fuerza' | 'hipertrofia'>;
+  exerciseSetupNotes?: Record<string, string>;
+  userFatigueProfile?: UserFatigueProfile;
+  deloadState?: DeloadState | null;
   athleteProfile?: AthleteBodyProfile;
   bodyMeasurements?: BodyMeasurementEntry[];
   progressPhotos?: ProgressPhotoEntry[];
@@ -379,7 +383,7 @@ export interface FullBackupPayload {
 
 export function exportBackupData(): string {
   const payload: FullBackupPayload = {
-    version: '2.1.0',
+    version: '2.2.0',
     schemaVersion: CURRENT_SCHEMA_VERSION,
     timestamp: new Date().toISOString(),
     routines: getRoutines(),
@@ -389,6 +393,10 @@ export function exportBackupData(): string {
     equipment: getEquipmentProfile(),
     customCatalog: getCustomCatalog(),
     exerciseWeightSteps: getAllExerciseCustomWeightSteps(),
+    exerciseGoals: getAllExerciseGoals(),
+    exerciseSetupNotes: getAllExerciseSetupNotes(),
+    userFatigueProfile: getUserFatigueProfile(),
+    deloadState: getDeloadState(),
     athleteProfile: getAthleteProfile(),
     bodyMeasurements: getBodyMeasurements(),
     progressPhotos: getProgressPhotos(),
@@ -400,17 +408,47 @@ export function exportBackupData(): string {
 export function importBackupData(jsonString: string): boolean {
   try {
     const data: FullBackupPayload = JSON.parse(jsonString);
-    if (data.routines) saveRoutines(data.routines);
+    if (!data || typeof data !== 'object') return false;
+    const hasValidContent =
+      Array.isArray(data.routines) ||
+      Array.isArray(data.workoutLogs) ||
+      Array.isArray(data.completedDays);
+    if (!hasValidContent) return false;
+
+    if (Array.isArray(data.routines)) saveRoutines(data.routines);
     if (data.activeRoutineId) setActiveRoutineId(data.activeRoutineId);
-    if (data.workoutLogs) safeSetItem(WORKOUT_LOGS_KEY, JSON.stringify(data.workoutLogs));
-    if (data.completedDays) safeSetItem(COMPLETED_DAYS_KEY, JSON.stringify(data.completedDays));
+    if (Array.isArray(data.workoutLogs)) {
+      const normalizedLogs = data.workoutLogs.map((l) => ({
+        ...l,
+        exerciseId: LEGACY_ID_MAP[l.exerciseId] || l.exerciseId,
+        dateKey: l.dateKey || formatLocalDateKey(l.date),
+      }));
+      safeSetItem(WORKOUT_LOGS_KEY, JSON.stringify(normalizedLogs));
+    }
+    if (Array.isArray(data.completedDays)) {
+      const normalizedDays = data.completedDays.map((cd) => ({
+        ...cd,
+        dateKey: cd.dateKey || formatLocalDateKey(cd.date),
+      }));
+      safeSetItem(COMPLETED_DAYS_KEY, JSON.stringify(normalizedDays));
+    }
     if (data.equipment) saveEquipmentProfile(data.equipment);
-    if (data.customCatalog) safeSetItem(CUSTOM_CATALOG_KEY, JSON.stringify(data.customCatalog));
+    if (Array.isArray(data.customCatalog)) safeSetItem(CUSTOM_CATALOG_KEY, JSON.stringify(data.customCatalog));
     if (data.exerciseWeightSteps) safeSetItem(EXERCISE_STEP_PREFERENCES_KEY, JSON.stringify(data.exerciseWeightSteps));
+    if (data.exerciseGoals) safeSetItem(EXERCISE_GOAL_PREFERENCES_KEY, JSON.stringify(data.exerciseGoals));
+    if (data.exerciseSetupNotes) safeSetItem(EXERCISE_SETUP_NOTES_KEY, JSON.stringify(data.exerciseSetupNotes));
+    if (data.userFatigueProfile) saveUserFatigueProfile(data.userFatigueProfile);
+    if (data.deloadState !== undefined) {
+      if (data.deloadState) saveDeloadState(data.deloadState);
+      else clearDeloadState();
+    }
     if (data.athleteProfile) saveAthleteProfile(data.athleteProfile);
-    if (data.bodyMeasurements) safeSetItem(BODY_MEASUREMENTS_KEY, JSON.stringify(data.bodyMeasurements));
-    if (data.progressPhotos) safeSetItem(PROGRESS_PHOTOS_KEY, JSON.stringify(data.progressPhotos));
-    if (data.aiBodyScans) safeSetItem(AI_BODY_SCANS_KEY, JSON.stringify(data.aiBodyScans));
+    if (Array.isArray(data.bodyMeasurements)) safeSetItem(BODY_MEASUREMENTS_KEY, JSON.stringify(data.bodyMeasurements));
+    if (Array.isArray(data.progressPhotos)) safeSetItem(PROGRESS_PHOTOS_KEY, JSON.stringify(data.progressPhotos));
+    if (Array.isArray(data.aiBodyScans)) safeSetItem(AI_BODY_SCANS_KEY, JSON.stringify(data.aiBodyScans));
+
+    // Limpiar cualquier borrador activo previo para que no pise los datos recién importados
+    clearActiveWorkoutDraft();
     createAutoBackupSnapshot();
     return true;
   } catch (err) {
@@ -422,7 +460,7 @@ export function importBackupData(jsonString: string): boolean {
 export function createAutoBackupSnapshot(): void {
   try {
     const payload: FullBackupPayload = {
-      version: '2.0.0',
+      version: '2.2.0',
       schemaVersion: CURRENT_SCHEMA_VERSION,
       timestamp: new Date().toISOString(),
       routines: getRoutines(),
@@ -432,6 +470,12 @@ export function createAutoBackupSnapshot(): void {
       equipment: getEquipmentProfile(),
       customCatalog: getCustomCatalog(),
       exerciseWeightSteps: getAllExerciseCustomWeightSteps(),
+      exerciseGoals: getAllExerciseGoals(),
+      exerciseSetupNotes: getAllExerciseSetupNotes(),
+      userFatigueProfile: getUserFatigueProfile(),
+      deloadState: getDeloadState(),
+      athleteProfile: getAthleteProfile(),
+      bodyMeasurements: getBodyMeasurements(),
     };
     safeSetItem(AUTO_BACKUP_KEY, JSON.stringify(payload));
   } catch (e) {
@@ -609,6 +653,13 @@ export function resetAllData(): void {
       window.localStorage.removeItem(ACTIVE_ROUTINE_KEY);
       window.localStorage.removeItem(EQUIPMENT_KEY);
       window.localStorage.removeItem(CUSTOM_CATALOG_KEY);
+      window.localStorage.removeItem(AUTO_BACKUP_KEY);
+      window.localStorage.removeItem(EXERCISE_STEP_PREFERENCES_KEY);
+      window.localStorage.removeItem(EXERCISE_GOAL_PREFERENCES_KEY);
+      window.localStorage.removeItem(DELOAD_STATE_KEY);
+      window.localStorage.removeItem(USER_FATIGUE_PROFILE_KEY);
+      window.localStorage.removeItem(EXERCISE_SETUP_NOTES_KEY);
+      window.localStorage.removeItem(LAST_ACTIVE_TAB_KEY);
       window.localStorage.removeItem(ATHLETE_PROFILE_KEY);
       window.localStorage.removeItem(BODY_MEASUREMENTS_KEY);
       window.localStorage.removeItem(PROGRESS_PHOTOS_KEY);
@@ -646,14 +697,69 @@ export interface ActiveWorkoutDraft {
 }
 
 export function saveActiveWorkoutDraft(draft: ActiveWorkoutDraft): void {
+  const incomingTotalSets = Object.values(draft.completedSets || {}).reduce(
+    (sum, s) => sum + (s?.length || 0),
+    0
+  );
+  if (incomingTotalSets === 0) {
+    clearActiveWorkoutDraft();
+    return;
+  }
+  if (isDraftAlreadyFinalized(draft)) {
+    // Bloquear escrituras fantasma tardías (pagehide / visibilitychange) de una sesión ya completada
+    clearActiveWorkoutDraft();
+    return;
+  }
+
   const existing = getActiveWorkoutDraft();
   const merged: ActiveWorkoutDraft = {
-    ...existing,
+    ...(existing && existing.dayId === draft.dayId ? existing : {}),
     ...draft,
-    completedSets: draft.completedSets ?? existing?.completedSets ?? {},
+    completedSets: draft.completedSets ?? (existing?.dayId === draft.dayId ? existing?.completedSets : {}) ?? {},
     timestamp: draft.timestamp || new Date().toISOString(),
   };
   safeSetItem('gymscience_active_session_draft', JSON.stringify(merged));
+}
+
+/**
+ * Determina si un borrador corresponde a una sesión que YA fue finalizada.
+ * Un borrador es "fantasma" cuando existe un día completado para el mismo dayId
+ * registrado DESPUÉS de la última serie del borrador (es decir, no se agregaron
+ * series nuevas tras finalizar). Esto ocurre si un guardado de emergencia
+ * (pagehide / visibilitychange) reescribe el borrador después de finalizar.
+ */
+export function isDraftAlreadyFinalized(draft: ActiveWorkoutDraft): boolean {
+  if (!draft || !draft.dayId) return false;
+  const completions = getCompletedDaysLogs().filter((cd) => cd.dayId === draft.dayId);
+  if (completions.length === 0) return false;
+
+  let lastSetMs = 0;
+  let setsWithoutTimestamp = 0;
+  Object.values(draft.completedSets || {}).forEach((sets) => {
+    (sets || []).forEach((s) => {
+      const t = s.completedAt ? new Date(s.completedAt).getTime() : NaN;
+      if (isNaN(t)) {
+        setsWithoutTimestamp++;
+      } else if (t > lastSetMs) {
+        lastSetMs = t;
+      }
+    });
+  });
+
+  return completions.some((cd) => {
+    const completedMs = new Date(cd.date).getTime();
+    if (isNaN(completedMs)) return false;
+    if (lastSetMs > 0) {
+      // Finalizado después (o en el mismo instante) de la última serie registrada
+      return completedMs >= lastSetMs - 1000;
+    }
+    // Sin marcas de tiempo en las series: comparar por fecha local del borrador
+    if (setsWithoutTimestamp > 0) {
+      const draftKey = formatLocalDateKey(draft.timestamp || new Date().toISOString());
+      return (cd.dateKey || formatLocalDateKey(cd.date)) === draftKey;
+    }
+    return false;
+  });
 }
 
 export function getActiveWorkoutDraft(): ActiveWorkoutDraft | null {
@@ -664,6 +770,11 @@ export function getActiveWorkoutDraft(): ActiveWorkoutDraft | null {
     if (parsed && parsed.completedSets) {
       const totalSets = Object.values(parsed.completedSets).reduce((sum, s) => sum + (s?.length || 0), 0);
       if (totalSets > 0) {
+        if (isDraftAlreadyFinalized(parsed)) {
+          // Purgar borrador fantasma de una sesión ya finalizada
+          clearActiveWorkoutDraft();
+          return null;
+        }
         return parsed;
       }
     }
@@ -902,7 +1013,7 @@ export function saveBodyMeasurement(
   entry: Omit<BodyMeasurementEntry, 'id' | 'date' | 'dateKey'> & { customDate?: string }
 ): BodyMeasurementEntry[] {
   const existing = getBodyMeasurements();
-  const dateObj = entry.customDate ? new Date(entry.customDate) : new Date();
+  const dateObj = entry.customDate ? parseSafeLocalDate(entry.customDate) : new Date();
   const dateStr = dateObj.toISOString();
   const dateKey = formatLocalDateKey(dateObj);
 
@@ -949,7 +1060,7 @@ export function saveProgressPhoto(
 ): { ok: boolean; photos: ProgressPhotoEntry[]; error?: string } {
   try {
     const existing = getProgressPhotos();
-    const dateObj = entry.customDate ? new Date(entry.customDate) : new Date();
+    const dateObj = entry.customDate ? parseSafeLocalDate(entry.customDate) : new Date();
     const newPhoto: ProgressPhotoEntry = {
       ...entry,
       id: `photo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,

@@ -1,6 +1,6 @@
 import { Routine, WorkoutDay, MuscleGroup, CompletedDayLog, ScheduleRecommendation } from '../types';
 import { getSecondaryMuscles } from './trainerEngine';
-import { getTodayKey, formatLocalDateKey } from '../utils/dates';
+import { getTodayKey, formatLocalDateKey, calendarDaysBetween } from '../utils/dates';
 
 export { getTodayKey };
 
@@ -60,7 +60,8 @@ export function analyzeMuscleFrequencies(
   allMuscles: MuscleGroup[],
   history: CompletedDayLog[]
 ): Record<MuscleGroup, MuscleFrequencyStatus> {
-  const now = new Date().getTime();
+  const nowObj = new Date();
+  const now = nowObj.getTime();
   const result: Partial<Record<MuscleGroup, MuscleFrequencyStatus>> = {};
 
   const sevenDaysAgo = now - 7 * 24 * 60 * 60 * 1000;
@@ -72,12 +73,12 @@ export function analyzeMuscleFrequencies(
 
     let daysSince = 99;
     if (logsWithMuscle.length > 0) {
-      const lastDate = new Date(logsWithMuscle[0].date).getTime();
-      daysSince = Math.max(0, Math.floor((now - lastDate) / (1000 * 60 * 60 * 24)));
+      const latestLog = logsWithMuscle[0];
+      daysSince = calendarDaysBetween(latestLog.dateKey || latestLog.date, nowObj);
     }
 
     const setsLast7Days = logsWithMuscle
-      .filter(log => new Date(log.date).getTime() >= sevenDaysAgo)
+      .filter(log => calendarDaysBetween(log.dateKey || log.date, nowObj) <= 7 || new Date(log.date).getTime() >= sevenDaysAgo)
       .reduce((sum, log) => sum + (log.totalSets || 0), 0);
 
     let status: MuscleFrequencyStatus['status'] = 'OPTIMAL';
@@ -180,7 +181,7 @@ export function getSmartWorkoutRecommendation(
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0];
 
     const lastTrainedDaysAgo = lastDayLog
-      ? Math.floor((new Date().getTime() - new Date(lastDayLog.date).getTime()) / (1000 * 60 * 60 * 24))
+      ? calendarDaysBetween(lastDayLog.dateKey || lastDayLog.date, new Date())
       : 99;
 
     totalScore += (days.length - index) * 0.1;

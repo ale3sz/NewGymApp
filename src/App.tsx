@@ -31,16 +31,25 @@ export const App: React.FC = () => {
       return 'active-workout';
     }
 
-    // 2. Hash explícito en la URL
+    // 2. Hash explícito en la URL (si pide active-workout sin borrador activo y ya entrenó hoy, redirigir al inicio)
     const hash = window.location.hash.replace('#', '') as AppTab;
     const validTabs: AppTab[] = ['dashboard', 'routines', 'active-workout', 'progress', 'physique', 'ai-wizard', 'equipment'];
     if (validTabs.includes(hash)) {
+      if (hash === 'active-workout') {
+        const todayKey = new Date();
+        const y = todayKey.getFullYear();
+        const m = String(todayKey.getMonth() + 1).padStart(2, '0');
+        const d = String(todayKey.getDate()).padStart(2, '0');
+        const localKey = `${y}-${m}-${d}`;
+        const alreadyDoneToday = getCompletedDaysLogs().some((cd) => cd.dateKey === localKey);
+        if (alreadyDoneToday) return 'dashboard';
+      }
       return hash;
     }
 
-    // 3. Última pestaña activa recordada en el dispositivo
+    // 3. Última pestaña activa recordada (nunca reabrir active-workout en frío si no hay borrador pendiente)
     const lastTab = getLastActiveTab() as AppTab;
-    if (validTabs.includes(lastTab)) {
+    if (validTabs.includes(lastTab) && lastTab !== 'active-workout') {
       return lastTab;
     }
 

@@ -10,7 +10,14 @@ import {
   saveCompletedDayLog,
   getCompletedDaysLogs,
   getUnfinishedSessionLogsToday,
+  exportBackupData,
+  importBackupData,
+  setExerciseGoalPreference,
+  getExerciseGoalPreference,
+  saveExerciseSetupNote,
+  getExerciseSetupNote,
 } from '../../storage/storage';
+import { formatLocalDateKey, calendarDaysBetween } from '../../utils/dates';
 import { SetLog } from '../../types';
 
 describe('Resiliencia Móvil y Persistencia ante Salida de la App', () => {
@@ -194,5 +201,84 @@ describe('Resiliencia Móvil y Persistencia ante Salida de la App', () => {
     expect(reconstructed!['sentadilla'][0].weightKg).toBe(100);
     expect(reconstructed!['prensa'].length).toBe(1);
     expect(reconstructed!['prensa'][0].weightKg).toBe(200);
+  });
+
+  it('NO debe revivir un borrador fantasma si pagehide/visibilitychange se dispara después de finalizar el entrenamiento', () => {
+    resetAllData();
+    const routineId = 'mi_rutina_ppl';
+    const dayId = 'pull_1';
+    const setTime = new Date(Date.now() - 5000).toISOString();
+
+    const finishedSets: Record<string, SetLog[]> = {
+      jalon_pecho_barra: [
+        {
+          setNumber: 1,
+          weightKg: 70,
+          repsCompleted: 10,
+          rirLogged: 1,
+          completedAt: setTime,
+        },
+      ],
+    };
+
+    saveWorkoutSession('jalon_pecho_barra', finishedSets.jalon_pecho_barra, undefined, dayId);
+    saveCompletedDayLog({
+      routineId,
+      routineName: 'Mi Rutina PPL',
+      dayId,
+      dayName: 'Martes - Pull 1',
+      primaryMuscles: ['espalda'],
+      totalSets: 1,
+      completedExerciseIds: ['jalon_pecho_barra'],
+    });
+    clearActiveWorkoutDraft();
+
+    // Simular que el navegador móvil dispara visibilitychange / pagehide con el estado previo en memoria tras finalizar
+    saveActiveWorkoutDraft({
+      routineId,
+      dayId,
+      dayName: 'Martes - Pull 1',
+      completedSets: finishedSets,
+      timestamp: new Date().toISOString(),
+    });
+
+    // El borrador fantasma debe ser rechazado y nunca pedir finalizar dos veces en el día
+    expect(getActiveWorkoutDraft()).toBeNull();
+    expect(hasRecentActiveWorkoutDraft()).toBe(false);
+    expect(getUnfinishedSessionLogsToday(dayId)).toBeNull();
+  });
+
+  it('debe parsear fechas YYYY-MM-DD en horario local sin retroceder un día en UTC-3 y medir días calendario', () => {
+    expect(formatLocalDateKey('2026-12-02')).toBe('2026-12-02');
+    // Lunes 22:00 local vs Martes 17:00 local (< 24h reales pero 1 día calendario distinto)
+    const monNight = new Date(2026, 11, 1, 22, 0, 0);
+    const tueAfternoon = new Date(2026, 11, 2, 17, 0, 0);
+    expect(calendarDaysBetween(monNight, tueAfternoon)).toBe(1);
+  });
+
+  it('debe conservar notas de setup y objetivos por ejercicio al exportar/importar backup y limpiar borradores viejos', () => {
+    resetAllData();
+    setExerciseGoalPreference('press_plano_barra', 'fuerza');
+    saveExerciseSetupNote('prensa_inclinada', 'Asiento punto 3, pies bajos');
+
+    const backupJson = exportBackupData();
+
+    // Ensuciar estado antes de importar
+    resetAllData();
+    saveActiveWorkoutDraft({
+      routineId: 'r_old',
+      dayId: 'd_old',
+      completedSets: {
+        curl_polea: [{ setNumber: 1, weightKg: 20, repsCompleted: 12, rirLogged: 1, completedAt: new Date().toISOString() }],
+      },
+      timestamp: new Date().toISOString(),
+    });
+    expect(hasRecentActiveWorkoutDraft()).toBe(true);
+
+    const ok = importBackupData(backupJson);
+    expect(ok).toBe(true);
+    expect(getExerciseGoalPreference('press_plano_barra')).toBe('fuerza');
+    expect(getExerciseSetupNote('prensa_inclinada')).toBe('Asiento punto 3, pies bajos');
+    expect(hasRecentActiveWorkoutDraft()).toBe(false);
   });
 });

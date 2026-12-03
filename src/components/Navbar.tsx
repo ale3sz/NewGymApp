@@ -20,7 +20,8 @@ import {
   Cloud
 } from 'lucide-react';
 import { AppTab } from '../types';
-import { exportBackupData, importBackupData, resetAllData } from '../storage/storage';
+import { exportBackupData, importBackupData, resetAllData, setLastActiveTab } from '../storage/storage';
+import { formatLocalDateKey } from '../utils/dates';
 import { logoImg } from '../constants/brandAssets';
 import { CloudSyncModal } from './CloudSyncModal';
 import { isCloudSyncReady } from '../utils/cloudSync';
@@ -84,7 +85,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `gymscience_backup_${new Date().toISOString().split('T')[0]}.json`;
+    a.download = `gymscience_backup_${formatLocalDateKey(new Date())}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -104,7 +105,10 @@ export const Navbar: React.FC<NavbarProps> = ({
         const success = importBackupData(content);
         if (success) {
           alert('¡Datos importados con éxito!');
+          setLastActiveTab('dashboard');
+          window.location.hash = 'dashboard';
           onDataChanged?.();
+          window.location.reload();
         } else {
           alert('Error: El archivo de backup no es válido.');
         }
