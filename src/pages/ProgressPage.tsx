@@ -301,7 +301,13 @@ export const ProgressPage: React.FC<ProgressPageProps> = ({ onNavigate }) => {
     () => computeSymmetryGlobalReport(rawLogs, athleteProfile),
     [rawLogs, athleteProfile]
   );
-  const { parentStats: muscleOverviewStats, subMuscleStats: subMuscleOverviewStats, weeklyDeficits } = useMuscleStats(rawLogs);
+  const {
+    parentStats: muscleOverviewStats,
+    subMuscleStats: subMuscleOverviewStats,
+    weeklyDeficits,
+    weekRangeLabel,
+    hasDeloadSetsThisWeek,
+  } = useMuscleStats(rawLogs, allRoutines);
 
   const resolveExerciseInfo = (exerciseId: string) => {
     const cat = EXERCISE_CATALOG.find((c) => c.id === exerciseId);
@@ -945,12 +951,17 @@ export const ProgressPage: React.FC<ProgressPageProps> = ({ onNavigate }) => {
               <div>
                 <h3 className="text-base font-black text-white">Objetivo Semanal & Déficits Accionables</h3>
                 <p className="text-xs text-zinc-300">
-                  Volumen pendiente para alcanzar la máxima respuesta hipertrófica (MEV - MAV) esta semana
+                  Volumen pendiente para alcanzar la máxima respuesta hipertrófica (MEV - MAV) · <span className="text-zinc-200 font-semibold">{weekRangeLabel}</span>
                 </p>
+                {hasDeloadSetsThisWeek && (
+                  <p className="text-[11px] text-sky-300/90 mt-0.5">
+                    Incluye sesiones registradas en descarga (contadas 1:1 como series reales completadas).
+                  </p>
+                )}
               </div>
             </div>
             <span className="text-[11px] font-mono font-bold text-red-400 bg-red-500/10 px-2.5 py-1 rounded-full border border-red-500/20 shrink-0 self-start sm:self-auto">
-              {weeklyDeficits.length} grupos con series pendientes
+              {weeklyDeficits.length} {weeklyDeficits.length === 1 ? 'grupo con series pendientes' : 'grupos con series pendientes'}
             </span>
           </div>
 
@@ -958,21 +969,26 @@ export const ProgressPage: React.FC<ProgressPageProps> = ({ onNavigate }) => {
             {weeklyDeficits.slice(0, 6).map((item) => (
               <div
                 key={item.muscleGroup}
-                className="p-3.5 rounded-2xl bg-zinc-950/70 border border-zinc-800 hover:border-red-500/40 transition flex items-center justify-between"
+                className="p-3.5 rounded-2xl bg-zinc-950/70 border border-zinc-800 hover:border-red-500/40 transition flex items-center justify-between gap-2"
               >
                 <div>
-                  <div className="text-sm font-bold text-white capitalize">{item.label}</div>
+                  <div className="text-sm font-bold text-white">{item.label}</div>
                   <div className="text-xs text-zinc-300 mt-0.5">
                     Completadas: <span className="text-white font-bold">{item.currentSets}</span> / {item.targetSets} series
                   </div>
+                  {item.indirectSets > 0 && (
+                    <div className="text-[11px] text-zinc-400 mt-0.5">
+                      {item.directSets} directas + {item.indirectSets} sinergista
+                    </div>
+                  )}
                 </div>
-                <div className="text-right">
+                <div className="text-right shrink-0">
                   <span className={`inline-block px-2.5 py-1 rounded-lg text-xs font-black ${
                     item.urgency === 'HIGH'
                       ? 'bg-red-500/20 text-red-300 border border-red-500/30'
                       : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
                   }`}>
-                    Faltan {item.deficitSets} series
+                    {item.deficitSets === 1 ? 'Falta 1 serie' : `Faltan ${item.deficitSets} series`}
                   </span>
                 </div>
               </div>
