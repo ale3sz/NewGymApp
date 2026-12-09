@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gymscience-pwa-v19';
+const CACHE_NAME = 'gymscience-pwa-v20';
 
 self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') {
@@ -6,28 +6,51 @@ self.addEventListener('message', (event) => {
   }
 });
 
+// __PRECACHE_MANIFEST__ es inyectado automáticamente por Vite en el build con todos los JS/CSS/imágenes
 const PRECACHE_URLS = [
-  './',
-  './index.html',
-  './manifest.json',
-  './favicon.svg',
-  './brand/logo.jpg',
-  './brand/logo.svg',
-  './brand/ai-coach.jpg',
-  './brand/push.jpg',
-  './brand/pull.jpg',
-  './brand/legs.jpg'
+  "./",
+  "./index.html",
+  "./manifest.json",
+  "./favicon.svg",
+  "./brand/logo.jpg",
+  "./brand/logo.svg",
+  "./brand/ai-coach.jpg",
+  "./brand/push.jpg",
+  "./brand/pull.jpg",
+  "./brand/legs.jpg",
+  "./assets/ai-coach-BaDFsuB2.jpg",
+  "./assets/AIRoutineWizardPage-CkmMsSp6.js",
+  "./assets/BodyEvolutionPage-DsMKP8IP.js",
+  "./assets/EquipmentPage-DrAwk_KT.js",
+  "./assets/exercise-catalog-C4wZz4Mo.js",
+  "./assets/exerciseMedia-CAFrdPpF.js",
+  "./assets/index-CMdzk6Of.css",
+  "./assets/index-dLmW15sI.js",
+  "./assets/legs-BTfweprC.jpg",
+  "./assets/logo-BW2HQPuH.jpg",
+  "./assets/lucide-ol1725fA.js",
+  "./assets/ProgressPage-Db0exHhu.js",
+  "./assets/pull-CIWABeua.jpg",
+  "./assets/push-CK5mTCGN.jpg",
+  "./assets/routine-ai-engine-FpFl_jWw.js",
+  "./assets/RoutinesPage-CnD3qtz3.js",
+  "./assets/vendor-CAH2-Xdv.js"
 ];
 
-// Instala el Service Worker y pre-cachea el app shell
+// Instala el Service Worker y pre-cachea el app shell + todos los bundles JS/CSS
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
       .then((cache) => {
-        return cache.addAll(PRECACHE_URLS).catch((err) => {
-          console.warn('Pre-cache warning en algunos recursos:', err);
-        });
+        // Cachear uno por uno para que un recurso opcional fallido nunca aborte el precaché del app shell
+        return Promise.allSettled(
+          PRECACHE_URLS.map((url) =>
+            cache.add(new Request(url, { cache: 'reload' })).catch((err) => {
+              console.warn('Pre-cache omitido para:', url, err);
+            })
+          )
+        );
       })
       .then(() => self.skipWaiting())
   );
@@ -84,13 +107,15 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. Videos o GIFs de ejercicios alojados en CDNs externos (jsdelivr, github, etc.)
-  // Si no hay conexión o falla la red, se devuelve 503 limpio para que el UI muestre el estado offline sin errores feos
+  // 2. Videos o GIFs de ejercicios alojados en CDNs EXTERNOS (NUNCA interceptar self.location.origin aunque sea *.github.io)
+  const isCrossOrigin = url.origin !== self.location.origin;
   if (
-    url.hostname.includes('jsdelivr.net') ||
-    url.hostname.includes('github') ||
-    url.pathname.endsWith('.gif') ||
-    url.pathname.endsWith('.mp4')
+    isCrossOrigin && (
+      url.hostname.includes('jsdelivr.net') ||
+      url.hostname.includes('githubusercontent.com') ||
+      url.pathname.endsWith('.gif') ||
+      url.pathname.endsWith('.mp4')
+    )
   ) {
     event.respondWith(
       fetch(request).catch(() => {
