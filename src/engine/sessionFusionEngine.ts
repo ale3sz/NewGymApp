@@ -1,4 +1,54 @@
-import { WorkoutDay, Routine, Exercise, MuscleGroup, CompletedDayLog, GymEquipmentProfile } from '../types';
+import {
+  WorkoutDay,
+  Routine,
+  Exercise,
+  MuscleGroup,
+  CompletedDayLog,
+  GymEquipmentProfile,
+  AbsenceJustification,
+  AbsenceReason,
+} from '../types';
+
+export const ABSENCE_REASON_META: Record<
+  AbsenceReason,
+  {
+    shortLabel: string;
+    label: string;
+    description: string;
+    isExcused: boolean;
+  }
+> = {
+  enfermedad: {
+    shortLabel: 'Enfermedad',
+    label: 'Enfermedad / Malestar',
+    description: 'Fiebre, gripe, lesión o malestar físico.',
+    isExcused: true,
+  },
+  gim_cerrado: {
+    shortLabel: 'Gim cerrado',
+    label: 'Gimnasio cerrado',
+    description: 'Feriado, mantenimiento o cierre del local.',
+    isExcused: true,
+  },
+  descanso_plan: {
+    shortLabel: 'Descanso',
+    label: 'Descanso planificado',
+    description: 'Día libre o recuperación extra necesaria.',
+    isExcused: true,
+  },
+  otro: {
+    shortLabel: 'Justificado',
+    label: 'Otro motivo',
+    description: 'Trabajo, estudio, viaje o imprevisto personal.',
+    isExcused: true,
+  },
+  ausencia_real: {
+    shortLabel: 'Ausencia',
+    label: 'Ausencia real',
+    description: 'Falta sin excusa (cuenta como día saltado).',
+    isExcused: false,
+  },
+};
 import { getSecondaryMuscles } from './trainerEngine';
 import { getMusclesInDay } from './smartScheduleEngine';
 import { formatLocalDateKey, getTodayKey } from '../utils/dates';
@@ -12,9 +62,10 @@ export interface WeeklyDayStatus {
   isPast: boolean;
   isFuture: boolean;
   isBeforeStart: boolean;
-  status: 'COMPLETED' | 'MISSED' | 'PENDING' | 'REST' | 'BEFORE_START';
+  status: 'COMPLETED' | 'MISSED' | 'EXCUSED' | 'PENDING' | 'REST' | 'BEFORE_START';
   completedLog?: CompletedDayLog;
   expectedDay?: WorkoutDay;
+  justification?: AbsenceJustification;
   label: string;
   badgeColor: 'emerald' | 'amber' | 'rose' | 'zinc' | 'sky';
 }
@@ -34,6 +85,7 @@ export interface WeeklyCycleAnalysis {
   hasStartedThisWeek: boolean;
   completedCount: number;
   missedCount: number;
+  excusedCount: number;
   pendingCount: number;
   daysTimeline: WeeklyDayStatus[];
   completedRoutineDays: WorkoutDay[];
@@ -58,7 +110,8 @@ const DAY_LABELS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 export function analyzeWeeklyTrainingState(
   routine: Routine | null,
   history: CompletedDayLog[] = [],
-  referenceDate?: Date | string
+  referenceDate?: Date | string,
+  justifications: AbsenceJustification[] = []
 ): WeeklyCycleAnalysis {
   let now = new Date();
   if (referenceDate) {
@@ -168,6 +221,11 @@ export function analyzeWeeklyTrainingState(
 
   // 3. Evaluar cada día de la semana (Lunes a Domingo) respecto al inicio del usuario
   let missedCount = 0;
+  let excusedCount = 0;
+  const justificationByDate = new Map<string, AbsenceJustification>();
+  for (const j of justifications) {
+    justificationByDate.set(j.dateKey, j);
+  }
   // Pool de días de la rutina que aún no han sido realizados (nunca incluir días completados)
   const availablePendingDays = [...pendingRoutineDays];
 
@@ -180,21 +238,7 @@ export function analyzeWeeklyTrainingState(
     const log = completedInWeek.find(
       (l) => (l.dateKey || formatLocalDateKey(l.date)) === wd.dateKey
     );
-
-    if (isBeforeStart) {
-      return {
-        dateKey: wd.dateKey,
-        dayName: wd.dayName,
-        dayNumber: wd.dayNumber,
-        isToday,
-        isPast,
-        isFuture,
-        isBeforeStart: true,
-        status: 'BEFORE_START',
-        label: 'Previo a tu inicio',
-        badgeColor: 'zinc',
-      };
-    }
+    const justification = justificationByDate.get(wd.dateKey);
 
     if (log) {
       return {
@@ -209,6 +253,70 @@ export function analyzeWeeklyTrainingState(
         completedLog: log,
         label: `Completado: ${log.dayName}`,
         badgeColor: 'emerald',
+      };
+    }
+
+    // Si el usuario justificó o registró motivo para este día (pasado, previo al inicio o hoy)
+    if (justification) {
+      const meta = ABSENCE_REASON_META[justification.reason];
+      const scheduledForDay = getRoutineDayForWeekday(wd.dayName);
+      const expectedDay = scheduledForDay && !completedDayIds.has(scheduledForDay.id) ? scheduledForDay : undefined;
+      const noteSuffix = justification.note ? ` · ${justification.note}` : '';
+
+      if (!meta.isExcused) {
+        // Ausencia real explícita: cuenta como falta y se marca en rojo
+        missedCount += 1;
+        if (expectedDay && !missedRoutineDays.some((m) => m.id === expectedDay.id)) {
+          missedRoutineDays.push(expectedDay);
+          const pIdx = availablePendingDays.findIndex((d) => d.id === expectedDay.id);
+          if (pIdx >= 0) availablePendingDays.splice(pIdx, 1);
+        }
+        return {
+          dateKey: wd.dateKey,
+          dayName: wd.dayName,
+          dayNumber: wd.dayNumber,
+          isToday,
+          isPast,
+          isFuture,
+          isBeforeStart: false,
+          status: 'MISSED',
+          expectedDay,
+          justification,
+          label: `${meta.label}${noteSuffix}`,
+          badgeColor: 'rose',
+        };
+      }
+
+      // Falta justificada (enfermedad, gim cerrado, descanso, otro)
+      excusedCount += 1;
+      return {
+        dateKey: wd.dateKey,
+        dayName: wd.dayName,
+        dayNumber: wd.dayNumber,
+        isToday,
+        isPast,
+        isFuture,
+        isBeforeStart: false,
+        status: 'EXCUSED',
+        expectedDay,
+        justification,
+        label: `${meta.label}${noteSuffix}`,
+        badgeColor: 'sky',
+      };
+    }
+
+    if (isBeforeStart) {
+      return {
+        dateKey: wd.dateKey,
+        dayName: wd.dayName,
+        dayNumber: wd.dayNumber,
+        isToday,
+        isPast,
+        isFuture,
+        isBeforeStart: true,
+        status: 'BEFORE_START',
+        label: 'Previo a tu inicio',
+        badgeColor: 'zinc',
       };
     }
 
@@ -429,6 +537,7 @@ export function analyzeWeeklyTrainingState(
     hasStartedThisWeek: Boolean(firstLog),
     completedCount: completedInWeek.length,
     missedCount,
+    excusedCount,
     pendingCount: pendingRoutineDays.length,
     daysTimeline,
     completedRoutineDays,

@@ -12,7 +12,9 @@ import {
   BodyMeasurementEntry,
   ProgressPhotoEntry,
   AIBodyScanReport,
-  MuscleGroup
+  MuscleGroup,
+  AbsenceJustification,
+  AbsenceReason,
 } from '../types';
 import { INITIAL_PRESET_ROUTINES, MI_RUTINA_PPL_OPTIMIZADA } from '../data/routines';
 import { DEFAULT_EQUIPMENT } from '../constants/equipment';
@@ -31,6 +33,7 @@ export const AUTO_BACKUP_KEY = 'gymscience_auto_backup';
 export const EXERCISE_STEP_PREFERENCES_KEY = 'gymscience_exercise_weight_steps';
 export const EXERCISE_GOAL_PREFERENCES_KEY = 'gymscience_exercise_goals';
 export const DELOAD_STATE_KEY = 'gymscience_deload_state';
+export const ABSENCE_JUSTIFICATIONS_KEY = 'gymscience_absence_justifications_v1';
 
 export interface SavedSession {
   id: string;
@@ -379,6 +382,41 @@ export interface FullBackupPayload {
   bodyMeasurements?: BodyMeasurementEntry[];
   progressPhotos?: ProgressPhotoEntry[];
   aiBodyScans?: AIBodyScanReport[];
+  absenceJustifications?: AbsenceJustification[];
+}
+
+export function getAbsenceJustifications(): AbsenceJustification[] {
+  const data = safeGetItem(ABSENCE_JUSTIFICATIONS_KEY);
+  if (!data) return [];
+  try {
+    const parsed = JSON.parse(data);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveAbsenceJustification(
+  dateKey: string,
+  reason: AbsenceReason,
+  note?: string
+): AbsenceJustification[] {
+  const existing = getAbsenceJustifications().filter((item) => item.dateKey !== dateKey);
+  const entry: AbsenceJustification = {
+    dateKey,
+    reason,
+    note: note?.trim() ? note.trim() : undefined,
+    createdAt: new Date().toISOString(),
+  };
+  const updated = [...existing, entry].sort((a, b) => a.dateKey.localeCompare(b.dateKey));
+  safeSetItem(ABSENCE_JUSTIFICATIONS_KEY, JSON.stringify(updated));
+  return updated;
+}
+
+export function removeAbsenceJustification(dateKey: string): AbsenceJustification[] {
+  const updated = getAbsenceJustifications().filter((item) => item.dateKey !== dateKey);
+  safeSetItem(ABSENCE_JUSTIFICATIONS_KEY, JSON.stringify(updated));
+  return updated;
 }
 
 export function exportBackupData(): string {
@@ -401,6 +439,7 @@ export function exportBackupData(): string {
     bodyMeasurements: getBodyMeasurements(),
     progressPhotos: getProgressPhotos(),
     aiBodyScans: getAIBodyScans(),
+    absenceJustifications: getAbsenceJustifications(),
   };
   return JSON.stringify(payload, null, 2);
 }
@@ -446,6 +485,9 @@ export function importBackupData(jsonString: string): boolean {
     if (Array.isArray(data.bodyMeasurements)) safeSetItem(BODY_MEASUREMENTS_KEY, JSON.stringify(data.bodyMeasurements));
     if (Array.isArray(data.progressPhotos)) safeSetItem(PROGRESS_PHOTOS_KEY, JSON.stringify(data.progressPhotos));
     if (Array.isArray(data.aiBodyScans)) safeSetItem(AI_BODY_SCANS_KEY, JSON.stringify(data.aiBodyScans));
+    if (Array.isArray(data.absenceJustifications)) {
+      safeSetItem(ABSENCE_JUSTIFICATIONS_KEY, JSON.stringify(data.absenceJustifications));
+    }
 
     // Limpiar cualquier borrador activo previo para que no pise los datos recién importados
     clearActiveWorkoutDraft();
@@ -476,6 +518,7 @@ export function createAutoBackupSnapshot(): void {
       deloadState: getDeloadState(),
       athleteProfile: getAthleteProfile(),
       bodyMeasurements: getBodyMeasurements(),
+      absenceJustifications: getAbsenceJustifications(),
     };
     safeSetItem(AUTO_BACKUP_KEY, JSON.stringify(payload));
   } catch (e) {

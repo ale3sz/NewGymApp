@@ -328,6 +328,20 @@ export interface DeloadState {
   dismissedUntil?: string;
 }
 
+export type AbsenceReason =
+  | 'enfermedad'
+  | 'gim_cerrado'
+  | 'descanso_plan'
+  | 'otro'
+  | 'ausencia_real';
+
+export interface AbsenceJustification {
+  dateKey: string; // YYYY-MM-DD (local)
+  reason: AbsenceReason;
+  note?: string;
+  createdAt: string;
+}
+
 export interface SessionPerformanceSnapshot {
   date: string;
   dateKey: string;

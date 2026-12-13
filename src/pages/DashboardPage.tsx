@@ -25,9 +25,19 @@ import {
   ChevronUp,
   X,
   Trophy,
-  Camera
+  Camera,
+  ShieldCheck,
 } from 'lucide-react';
-import { Routine, CompletedDayLog, ScheduleRecommendation, AppTab, WorkoutDay, DeloadState } from '../types';
+import {
+  Routine,
+  CompletedDayLog,
+  ScheduleRecommendation,
+  AppTab,
+  WorkoutDay,
+  DeloadState,
+  AbsenceJustification,
+  AbsenceReason,
+} from '../types';
 import { computeSymmetryGlobalReport, RANK_TIER_SPECS } from '../engine/symmetryRankEngine';
 import { getCurrentWeekDays } from '../engine/smartScheduleEngine';
 import {
@@ -37,15 +47,26 @@ import {
   activateDeloadCycle,
   getRemainingDeloadDays,
 } from '../engine/deloadDetector';
-import { getAllWorkoutLogs, getActiveWorkoutDraft, hasRecentActiveWorkoutDraft } from '../storage/storage';
+import {
+  getAllWorkoutLogs,
+  getActiveWorkoutDraft,
+  hasRecentActiveWorkoutDraft,
+  getAbsenceJustifications,
+  saveAbsenceJustification,
+  removeAbsenceJustification,
+} from '../storage/storage';
+import { isCloudSyncReady, syncBackupToGoogleDrive } from '../utils/cloudSync';
 import { downloadRoutineAsText } from '../utils/routineExport';
 import { aiCoachImg, getWorkoutDayBadge } from '../constants/brandAssets';
 import {
   analyzeWeeklyTrainingState,
   WeeklyCycleAnalysis,
+  WeeklyDayStatus,
+  ABSENCE_REASON_META,
 } from '../engine/sessionFusionEngine';
 import { SessionFusionModal } from '../components/SessionFusionModal';
 import { HomeWorkoutModal } from '../components/HomeWorkoutModal';
+import { AbsenceJustificationModal } from '../components/AbsenceJustificationModal';
 
 interface DashboardPageProps {
   activeRoutine: Routine | null;
@@ -66,6 +87,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 }) => {
   const [fusionModalOpen, setFusionModalOpen] = useState<boolean>(false);
   const [homeModalDay, setHomeModalDay] = useState<WorkoutDay | null>(null);
+  const [justifications, setJustifications] = useState<AbsenceJustification[]>(() =>
+    getAbsenceJustifications()
+  );
+  const [justifyingDay, setJustifyingDay] = useState<WeeklyDayStatus | null>(null);
   const weekDays = getCurrentWeekDays();
   const allWorkoutLogs = getAllWorkoutLogs();
   const deloadEval = evaluateSystemicFatigue(allWorkoutLogs, completedLogs);
@@ -82,10 +107,26 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     return localStorage.getItem('gymscience_pwa_banner_dismissed') === 'true';
   });
 
-  // Análisis semanal consciente de la fecha de inicio del usuario
+  // Análisis semanal consciente de la fecha de inicio del usuario y justificaciones de faltas
   const weeklyAnalysis: WeeklyCycleAnalysis = useMemo(() => {
-    return analyzeWeeklyTrainingState(activeRoutine, completedLogs);
-  }, [activeRoutine, completedLogs]);
+    return analyzeWeeklyTrainingState(activeRoutine, completedLogs, undefined, justifications);
+  }, [activeRoutine, completedLogs, justifications]);
+
+  const handleSaveJustification = (dateKey: string, reason: AbsenceReason, note?: string) => {
+    const updated = saveAbsenceJustification(dateKey, reason, note);
+    setJustifications(updated);
+    if (isCloudSyncReady()) {
+      void syncBackupToGoogleDrive('workout_completed');
+    }
+  };
+
+  const handleRemoveJustification = (dateKey: string) => {
+    const updated = removeAbsenceJustification(dateKey);
+    setJustifications(updated);
+    if (isCloudSyncReady()) {
+      void syncBackupToGoogleDrive('workout_completed');
+    }
+  };
 
   const symmetryOverview = useMemo(
     () => computeSymmetryGlobalReport(allWorkoutLogs),
@@ -412,6 +453,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 <span>{weeklyAnalysis.missedCount} saltado</span>
               </span>
             )}
+            {weeklyAnalysis.excusedCount > 0 && (
+              <span className="flex items-center space-x-1 text-sky-400 font-bold">
+                <span className="w-2 h-2 rounded-full bg-sky-400" />
+                <span>{weeklyAnalysis.excusedCount} justif.</span>
+              </span>
+            )}
             <span className="flex items-center space-x-1 text-zinc-500">
               <span className="w-2 h-2 rounded-full bg-zinc-600" />
               <span>{weeklyAnalysis.pendingCount} pendiente</span>
@@ -422,12 +469,25 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         {/* Timeline Grid con estados reales */}
         <div className="grid grid-cols-7 gap-1 sm:gap-2">
           {weeklyAnalysis.daysTimeline.map((d) => {
+            const canJustify = d.status !== 'COMPLETED' && !d.isFuture;
+            const isRealAbsence = d.status === 'MISSED' && d.justification?.reason === 'ausencia_real';
             return (
-              <div
+              <button
                 key={d.dateKey}
+                type="button"
+                disabled={!canJustify}
+                onClick={() => {
+                  if (canJustify) setJustifyingDay(d);
+                }}
                 className={`flex flex-col items-center justify-between py-2 sm:py-2.5 px-0.5 sm:px-1.5 rounded-xl sm:rounded-2xl border transition-all min-h-[74px] sm:min-h-[82px] ${
+                  canJustify ? 'cursor-pointer hover:brightness-110 active:scale-95' : 'cursor-default'
+                } ${
                   d.status === 'COMPLETED'
                     ? 'border-emerald-500/40 bg-emerald-950/20 text-emerald-400'
+                    : d.status === 'EXCUSED'
+                    ? 'border-sky-500/45 bg-sky-950/25 text-sky-300'
+                    : isRealAbsence
+                    ? 'border-rose-500/50 bg-rose-950/25 text-rose-300'
                     : d.status === 'MISSED'
                     ? 'border-amber-500/40 bg-amber-950/20 text-amber-300'
                     : d.isToday
@@ -436,7 +496,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                     ? 'border-zinc-900 bg-zinc-950/30 text-zinc-600'
                     : 'border-zinc-800/80 bg-zinc-950/40 text-zinc-400'
                 }`}
-                title={d.label}
+                title={canJustify ? `${d.label} (Toca para justificar)` : d.label}
               >
                 <div className="w-full flex items-center justify-between px-1">
                   <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider">
@@ -450,8 +510,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 <div className="my-1 flex items-center justify-center">
                   {d.status === 'COMPLETED' ? (
                     <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-400" />
+                  ) : d.status === 'EXCUSED' ? (
+                    <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5 text-sky-400" />
                   ) : d.status === 'MISSED' ? (
-                    <XCircle className="w-4 h-4 sm:w-5 sm:h-5 text-amber-400" />
+                    <XCircle className={`w-4 h-4 sm:w-5 sm:h-5 ${isRealAbsence ? 'text-rose-400' : 'text-amber-400'}`} />
                   ) : d.isToday ? (
                     <div className="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse shadow-md shadow-red-500" />
                   ) : d.status === 'BEFORE_START' ? (
@@ -464,6 +526,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 <span className="text-[8px] sm:text-[9px] font-medium text-center truncate max-w-full px-0.5 leading-tight">
                   {d.status === 'COMPLETED'
                     ? (d.completedLog?.dayName.split(/[-–—]/)[1]?.trim() || d.completedLog?.dayName || 'Hecho')
+                    : d.status === 'EXCUSED' && d.justification
+                    ? ABSENCE_REASON_META[d.justification.reason].shortLabel
+                    : isRealAbsence
+                    ? 'Ausencia'
                     : d.status === 'MISSED'
                     ? 'Saltado'
                     : d.status === 'BEFORE_START'
@@ -472,21 +538,37 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                     ? 'Hoy'
                     : 'Pendiente'}
                 </span>
-              </div>
+              </button>
             );
           })}
         </div>
 
+        <p className="text-[11px] text-zinc-500 text-center">
+          Tocá cualquier día pasado o de hoy para justificar una falta (enfermedad, gim cerrado, ausencia real).
+        </p>
+
         {/* Diagnóstico Contextual */}
         {weeklyAnalysis.missedCount > 0 && (
-          <div className="p-3 rounded-2xl bg-amber-950/20 border border-amber-500/30 flex items-start space-x-2.5 text-xs text-amber-300">
-            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-            <div className="space-y-0.5">
-              <span className="font-bold block">Desfase detectado en tu planificación semanal</span>
-              <p className="text-[11px] text-amber-200/80 leading-relaxed">
-                Iniciaste el {weeklyAnalysis.cycleStartDateLabel}. Al no haber ido el {weeklyAnalysis.daysTimeline.find(d => d.status === 'MISSED')?.dayName || 'día anterior'}, quedó pendiente {weeklyAnalysis.missedRoutineDays.map(d => d.name).join(', ') || 'una sesión'}. Abajo tienes dos opciones tácticas para resolverlo sin perder adaptaciones.
-              </p>
+          <div className="p-3 rounded-2xl bg-amber-950/20 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs text-amber-300">
+            <div className="flex items-start space-x-2.5">
+              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+              <div className="space-y-0.5">
+                <span className="font-bold block">Desfase detectado en tu planificación semanal</span>
+                <p className="text-[11px] text-amber-200/80 leading-relaxed">
+                  Iniciaste el {weeklyAnalysis.cycleStartDateLabel}. Al no haber ido el {weeklyAnalysis.daysTimeline.find(d => d.status === 'MISSED')?.dayName || 'día anterior'}, quedó pendiente {weeklyAnalysis.missedRoutineDays.map(d => d.name).join(', ') || 'una sesión'}. Podés justificar la falta o resolverlo abajo.
+                </p>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={() => {
+                const firstMissed = weeklyAnalysis.daysTimeline.find((d) => d.status === 'MISSED');
+                if (firstMissed) setJustifyingDay(firstMissed);
+              }}
+              className="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-bold text-[11px] shrink-0 self-start sm:self-center transition"
+            >
+              Justificar falta
+            </button>
           </div>
         )}
       </div>
@@ -820,6 +902,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           }}
         />
       )}
+
+      {/* Modal de Justificación de Faltas */}
+      <AbsenceJustificationModal
+        day={justifyingDay}
+        onClose={() => setJustifyingDay(null)}
+        onSave={handleSaveJustification}
+        onRemove={handleRemoveJustification}
+      />
     </div>
   );
 };
