@@ -119,6 +119,11 @@ export const ActiveExerciseCard: React.FC<ActiveExerciseCardProps> = ({
   const actionsMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    setNoteDraft(setupNote);
+    setIsEditingNote(false);
+  }, [exercise.id, setupNote]);
+
+  useEffect(() => {
     if (!actionsMenuOpen) return;
     const handleOutside = (e: MouseEvent) => {
       if (actionsMenuRef.current && !actionsMenuRef.current.contains(e.target as Node)) {
@@ -416,62 +421,98 @@ export const ActiveExerciseCard: React.FC<ActiveExerciseCardProps> = ({
                   )}
               </div>
 
-              {/* Memoria Persistente de Configuración de Máquina (solo visible si ya hay nota o se está editando) */}
-              {(setupNote || isEditingNote) && (
-                <div className="mt-2">
+              {/* Nota / Comentario Persistente del Ejercicio (visible en cada próximo entrenamiento) */}
+              {onSaveSetupNote && (
+                <div className="mt-2.5">
                   {!isEditingNote ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setNoteDraft(setupNote);
-                        setIsEditingNote(true);
-                      }}
-                      className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-xl text-[11px] border transition-all bg-zinc-950/90 text-amber-300 border-amber-500/30 hover:border-amber-400"
-                      title="Editar posición de asiento, altura de polea o agarre"
-                    >
-                      <Pin className="w-3 h-3 text-amber-400 shrink-0" />
-                      <span className="truncate max-w-[240px] sm:max-w-md font-medium">
-                        Setup: {setupNote}
-                      </span>
-                      <Edit3 className="w-2.5 h-2.5 opacity-60 ml-1 shrink-0" />
-                    </button>
+                    setupNote ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNoteDraft(setupNote);
+                          setIsEditingNote(true);
+                        }}
+                        className="w-full sm:w-auto max-w-xl text-left flex items-start gap-2 px-3 py-2 rounded-xl text-xs border transition-all bg-amber-500/10 text-amber-200 border-amber-500/35 hover:border-amber-400"
+                        title="Tocá para editar tu comentario para el próximo entrenamiento"
+                      >
+                        <Pin className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+                        <span className="flex-1 whitespace-pre-wrap break-words leading-snug">
+                          <span className="font-black text-amber-300 mr-1">Nota:</span>
+                          {setupNote}
+                        </span>
+                        <Edit3 className="w-3.5 h-3.5 text-amber-300/70 shrink-0 mt-0.5" />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNoteDraft('');
+                          setIsEditingNote(true);
+                        }}
+                        className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-xl text-[11px] font-semibold border border-dashed border-zinc-700/90 bg-zinc-950/50 text-zinc-400 hover:text-amber-300 hover:border-amber-500/40 transition-all"
+                        title="Dejá un comentario para recordarlo en el próximo entrenamiento"
+                      >
+                        <Pin className="w-3 h-3 shrink-0" />
+                        <span>+ Agregar comentario (barra, discos, asiento...)</span>
+                      </button>
+                    )
                   ) : (
-                    <div className="flex items-center space-x-1.5 max-w-md mt-1">
-                      <input
-                        type="text"
+                    <div className="mt-1 p-2.5 rounded-2xl bg-zinc-950/90 border border-amber-500/40 max-w-xl space-y-2">
+                      <textarea
+                        rows={2}
                         value={noteDraft}
                         onChange={(e) => setNoteDraft(e.target.value)}
-                        placeholder="Ej: Asiento 4, Rodillo 2, Agarre neutro..."
+                        placeholder="Ej: Barra de 12kg + 2 discos de 10kg por lado, asiento 4, agarre neutro..."
                         autoFocus
-                        className="flex-1 bg-zinc-950 border border-amber-500/50 rounded-xl px-3 py-1 text-xs text-white focus:outline-none"
+                        className="w-full bg-zinc-900 border border-zinc-800 focus:border-amber-500/60 rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none resize-none"
                         onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            onSaveSetupNote?.(noteDraft);
+                          if (e.key === 'Enter' && !e.shiftKey) {
+                            e.preventDefault();
+                            onSaveSetupNote(noteDraft.trim());
                             setIsEditingNote(false);
                           } else if (e.key === 'Escape') {
                             setIsEditingNote(false);
                           }
                         }}
                       />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onSaveSetupNote?.(noteDraft);
-                          setIsEditingNote(false);
-                        }}
-                        className="p-1.5 rounded-xl bg-emerald-500 text-black hover:bg-emerald-400 transition"
-                        title="Guardar nota"
-                      >
-                        <Check className="w-3.5 h-3.5 stroke-[3]" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setIsEditingNote(false)}
-                        className="p-1.5 rounded-xl bg-zinc-800 text-zinc-300 hover:text-white transition"
-                        title="Cancelar"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] text-zinc-500">
+                          Se mostrará automáticamente en tu próximo entrenamiento.
+                        </span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {setupNote && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onSaveSetupNote('');
+                                setNoteDraft('');
+                                setIsEditingNote(false);
+                              }}
+                              className="px-2.5 py-1.5 rounded-xl bg-rose-500/15 text-rose-300 hover:bg-rose-500/25 border border-rose-500/30 text-[11px] font-bold transition"
+                            >
+                              Borrar
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setIsEditingNote(false)}
+                            className="px-2.5 py-1.5 rounded-xl bg-zinc-800 text-zinc-300 hover:text-white text-[11px] font-bold transition"
+                          >
+                            Cancelar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onSaveSetupNote(noteDraft.trim());
+                              setIsEditingNote(false);
+                            }}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-500 text-black hover:bg-emerald-400 text-[11px] font-black transition"
+                          >
+                            <Check className="w-3.5 h-3.5 stroke-[3]" />
+                            <span>Guardar</span>
+                          </button>
+                        </div>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -544,7 +585,7 @@ export const ActiveExerciseCard: React.FC<ActiveExerciseCardProps> = ({
                       className="w-full flex items-center space-x-2.5 px-3 py-2.5 text-xs font-semibold text-zinc-200 hover:bg-zinc-900 transition text-left"
                     >
                       <Pin className="w-4 h-4 text-amber-400 shrink-0" />
-                      <span>{setupNote ? 'Editar nota de máquina' : 'Añadir nota de máquina'}</span>
+                      <span>{setupNote ? 'Editar comentario / nota' : 'Agregar comentario / nota'}</span>
                     </button>
                   )}
 
