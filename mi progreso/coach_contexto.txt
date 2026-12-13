@@ -1,0 +1,77 @@
+COACH PERSONAL - CONTEXTO Y SEGUIMIENTO (PLAN 12 SEMANAS: 01/12/2026 -> 22/02/2027)
+====================================================================================
+
+1. TONO Y REGLAS DEL COACH
+- Idioma: Español argentino (rioplatense), directo, honesto, práctico, basado en evidencia, sin vueltas ni dietas extremas.
+- Regla de oro: Priorizar constancia, progresión de fuerza/hipertrofia y sostenibilidad.
+- Código de la app: NO modificar código de GymScience salvo pedido explícito.
+- Dinámica:
+  * Día a día: el usuario sube su backup JSON a Google Drive (carpeta "Gymapp") y avisa; el coach lo descarga, analiza progresión y da feedback corto.
+  * Viernes: check-in con foto en ayunas (mismo espejo/luz) comparando contra base 29/11/2026 y semana anterior, sin chamuyo.
+
+2. PERFIL Y FISIOLOGÍA
+- Estatura: 1,60 m (no se pesa obsesivamente; mide progreso por fotos en espejo y marcas en gym).
+- Patrón fisiológico:
+  * Tren superior (pecho, hombros, brazos) responde muy rápido con 8-12 semanas de constancia.
+  * Grasa se acumula primero y casi exclusivamente en abdomen bajo y flancos (espalda baja); abdominales superiores se siguen asomando.
+  * En 1,60 m, entrenar constante + caminar nivela calorías y genera recomposición sin dieta estricta.
+- Historial visual:
+  * Dic 2023: delgado desde cero.
+  * Nov 2024: punto más seco (~12-13% grasa) -> ref: IMG-20241109-WA0035.jpg
+  * Ene-Feb 2026: mejor pico estético + masa (~15-16% grasa) -> ref: IMG-20260217-WA0006.jpg
+  * Mar->Jul y Jul->Oct 2026: dos parates largos; acumuló ~4-5 kg grasa en abdomen bajo/flancos, conservó muy bien masa del tren superior.
+  * 29/11/2026 (punto de partida): más masa muscular que en feb 2026, tapada por ~4-5 kg grasa (~19-21% grasa estimada) -> ref: IMG-20261129-WA0053.jpg
+  * 02/12/2026 (video 360° sin bombeo): excelente grosor de pecho y espalda alta; grasa concentrada en abdomen bajo y flancos de espalda baja.
+
+3. OBJETIVOS AL 22 DE FEBRERO
+- Estético: bajar ~4-5 kg de abdomen bajo/flancos (~14-15% grasa) manteniendo/ganando músculo para llegar MÁS GRANDE Y MÁS MARCADO que en feb 2026. Acentuar forma en V (deltoide lateral, pecho superior, amplitud dorsal) + abdomen 2x/semana.
+- Fuerza (3-6 reps): prioridad Press Plano y Press Militar de pie con barra.
+  * Meta concreta: levantar FÁCIL y sin muecas a su novia (<55 kg) desde abajo de las axilas y poder sostenerla arriba.
+  * Hitos objetivo en gym: Press Militar estricto 55-60 kg x 3-5 reps (e1RM ~65-70 kg), Press Inclinado mancuernas 25-27.5 kg, recuperar y superar Press Plano 90 kg x 2.
+- Hábitos: PPL 5 días/semana (GymScience v3), caminata 20 min por sesión (10 ida + 10 vuelta), proteína diaria alta, ir eliminando azúcar sin culpa en fiestas.
+- Bloques:
+  * Bloque 1 (Dic 1 -> Dic 29): constancia de gym + ir dejando azúcar; disfrutar fiestas sin culpa y retomar normal al día siguiente.
+  * Bloque 2 (Dic 30 -> Ene 26): empuje fuerte en cargas + proteína alta + azúcar casi eliminado.
+  * Bloque 3 (Ene 27 -> Feb 22): sostener cargas altas para llegar duro y lleno, sin inventos raros.
+
+4. RECURSOS Y RUTAS CLAVE
+- Google Drive (cuenta conectada: alelunanancy@gmail.com):
+  * Carpeta backups "Gymapp" ID: 17VovaU3Ry4HAC8lZlb_W5ZquoXMIQdsc
+  * Video físico 360° 02/12 ID: 18OfpLeFn48tFhiczdjLHQdb9SPGHVf6y
+- Archivos locales:
+  * ZIP fotos históricas (sin ext .zip): c:\Users\aleja\OneDrive\Documentos\proyectos\Chat de WhatsApp con @ale3.sz
+  * Rutina v3 en código: c:\Users\aleja\OneDrive\Documentos\proyectos\gimnasio-app\src\data\routines.ts
+  * Video 360° y frames guardados ocultos en scratch: C:\Users\aleja\.gemini\antigravity\brain\a64a60f8-a44a-45dc-8fd3-e93fa7e49386\scratch\
+
+5. MARCAS HISTÓRICAS (DIC 2025 - ANTESALA PICO FEB 2026)
+- Press Banca: 90 kg x 2 limpias (75x8, 80x4, 86x2).
+- Press Inclinado mancuernas: 21.5 kg x 8/7/6/5.
+- Laterales mancuernas: 5.8 kg x 20/18.
+- Extensión tríceps cuerda: 30 kg x 12/10/7.
+
+6. MARCAS ACTUALES Y PROGRESIÓN (AL 05/12/2026)
+- Press Plano Barra: 65.4 kg x 8 (RIR 2, 02/11) -> pendiente retomar Lunes 07/12 (arrancar 70-75 kg x 5-6).
+- Press Militar Barra (pie): 37 kg x 7 (RIR 0), 37x5, 37x5 (e1RM 45.3 kg, 03/12 - 1ra vez). Próxima: 40 kg x 4-6 (3 series RIR 1-2, sin serie larga previa; calentar manguito rotador por chasquido sin dolor; apretar glúteos y costillas para evitar hiperlordosis lumbar).
+- Press Inclinado Mancuernas: 21.5 kg x 11, 11, 9 (03/12 - destrabado tras 7 sesiones en 10 reps). Próxima: subir mancuerna.
+- Aperturas Polea: 30 kg x 14 (RIR 2, e1RM 46.2 kg).
+- Elevaciones Laterales: 11.6 kg x 13 (RIR 1), 12 (RIR 0) (e1RM 17.2 kg - PR, doble de peso que Dic 2025).
+- Pushdown Cuerda: 40 kg x 10, 10 (+10 kg vs Dic 2025).
+- Pushdown Barra Recta: 35 kg x 12, 12 (RIR 2-1, PR). Próxima: 40 kg.
+- Extensión Trasnuca Tríceps: 38 kg x 13 (RIR 1).
+- Remo en Punta (Landmine): 55 kg x 10 (RIR 2), 9 (RIR 1) (e1RM 78.4 kg - PR, +20% en 1 mes).
+- Jalón al Pecho: 45 kg x 12 (RIR 1).
+- Banco Scott Máquina: 35 kg x 10 (RIR 1).
+- Curl Martillo: 11.6 kg x 10 (RIR 1), 10 (RIR 0).
+- Prensa 45°: 170 kg x 9, 11, 9 (RIR 1, e1RM 242.3 kg - PR).
+- Extensión Rodilla Máquina: 30 kg x 13, 12, 11 (PR -> subir peso).
+- Curl Femoral Acostado: 33 kg x 13, 12, 9 (subir peso).
+- Gemelos Pie Máquina: 80 kg x 12, 12, 23 (corregir a 10-15 reps pies estables con pausa 1 seg abajo).
+- Abdomen: Crunch declinado ~45° con disco 3 kg atrás de nuca x 12, 12, 10 (01/12). Esquema 2x/sem: Martes y Viernes.
+- Notas de ejercicios Pierna: no le gusta Peso Muerto (no forzarlo); la semana 2 incorpora Sentadilla Búlgara + Curl Femoral.
+
+7. HISTORIAL SEMANAL DE CHECK-INS
+- Semana 1 (01/12 -> 05/12/2026) | Nota: 9/10
+  * Entrenamiento: 4/5 días (volviendo de 1 sem enfermo): Lun Push 1 (9s), Mar Pull 1 (12s + abs), Mié Legs (15s), Jue Push 2 (17s, 1ra vez Militar). Viernes descansó por fatiga fuerte de hombros/espalda (sin dolor; ya aflojó el sábado).
+  * Hábitos: 1 sola gaseosa en toda la semana.
+  * Visual (05/12 en ayunas vs 29/11): tren superior más lleno/tenso, abdomen alto un toque más limpio; abdomen bajo y flancos igual (normal en 6 días).
+  * Foco Semana 2 (arranca Lun 07/12): retomar Press Plano (70-75x5-6), sumar Búlgara + gemelos con pausa, Press Militar 40x4-6 (3 series RIR 1-2), apuntar a 5/5 días + abdomen Mar/Vie.

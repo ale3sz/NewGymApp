@@ -765,13 +765,13 @@ export const ActiveExerciseCard: React.FC<ActiveExerciseCardProps> = ({
         {/* 5. Completed Sets Timeline Cards (con Edición Rápida en 1 Toque) */}
         {completedSets.length > 0 && (
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs font-bold text-zinc-400 px-1">
-              <span>
-                Series Registradas ({workingSets.length} efectivas
-                {warmupSetsCount > 0 ? ` + ${warmupSetsCount} calentamiento` : ''})
+            <div className="flex items-center justify-between gap-2 text-xs font-bold text-zinc-400 px-1">
+              <span className="min-w-0 truncate">
+                Series Registradas ({workingSets.length} {workingSets.length === 1 ? 'efectiva' : 'efectivas'}
+                {warmupSetsCount > 0 ? ` + ${warmupSetsCount} cal.` : ''})
               </span>
-              <span className="text-[11px] font-mono text-emerald-400">
-                Tonelaje Efectivo: {workingSets.reduce((acc, s) => acc + s.weightKg * s.repsCompleted, 0)} kg
+              <span className="text-[11px] font-mono text-emerald-400 whitespace-nowrap shrink-0">
+                Tonelaje: {workingSets.reduce((acc, s) => acc + s.weightKg * s.repsCompleted, 0)} kg
               </span>
             </div>
 

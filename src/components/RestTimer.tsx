@@ -183,19 +183,19 @@ export const RestTimer: React.FC<RestTimerProps> = ({
             <Timer className={`w-3.5 h-3.5 absolute ${secondsLeft === 0 ? 'text-emerald-400' : 'text-red-500'}`} />
           </div>
 
-          <div className="truncate">
+          <div className="min-w-0 flex-1">
             <div className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider truncate">
               {secondsLeft === 0 ? '¡Listo para la serie!' : (exerciseName || 'Descanso activo')}
             </div>
-            <div className="flex items-center space-x-1.5 mt-0.5">
-              <span className={`text-lg font-black font-mono leading-none tracking-tight ${
+            <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+              <span className={`text-lg font-black font-mono leading-none tracking-tight whitespace-nowrap ${
                 secondsLeft === 0 ? 'text-emerald-400 animate-pulse' : 'text-white'
               }`}>
                 {formatTime(secondsLeft)}
               </span>
               {totalSeconds > initialSeconds && (
-                <span className="text-[10px] font-mono font-bold text-amber-300 bg-amber-500/20 border border-amber-500/40 px-1.5 py-0.5 rounded-md">
-                  +{totalSeconds - initialSeconds}s fatiga
+                <span className="text-[10px] font-mono font-bold text-amber-300 bg-amber-500/20 border border-amber-500/40 px-1.5 py-0.5 rounded-md whitespace-nowrap shrink-0">
+                  +{totalSeconds - initialSeconds}s
                 </span>
               )}
             </div>

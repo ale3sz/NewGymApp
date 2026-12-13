@@ -897,22 +897,23 @@ export const ProgressPage: React.FC<ProgressPageProps> = ({ onNavigate }) => {
         {/* Segmented Navigation Tabs (elimina el scroll infinito) */}
         <div className="grid grid-cols-4 gap-1 bg-zinc-950 p-1 rounded-2xl border border-zinc-800">
           {[
-            { id: 'overview' as const, label: 'Resumen' },
-            { id: 'muscles' as const, label: 'Músculos' },
-            { id: 'stagnation' as const, label: 'Mesetas' },
-            { id: 'predictor' as const, label: 'Predictor IA' },
+            { id: 'overview' as const, label: 'Resumen', shortLabel: 'Resumen' },
+            { id: 'muscles' as const, label: 'Músculos', shortLabel: 'Músculos' },
+            { id: 'stagnation' as const, label: 'Mesetas', shortLabel: 'Mesetas' },
+            { id: 'predictor' as const, label: 'Predictor IA', shortLabel: 'Predictor' },
           ].map((tab) => (
             <button
               key={tab.id}
               type="button"
               onClick={() => setActiveSection(tab.id)}
-              className={`py-2 px-1.5 sm:px-3 rounded-xl text-[11px] sm:text-xs font-extrabold transition-all truncate ${
+              className={`py-2 px-1 sm:px-3 rounded-xl text-[11px] sm:text-xs font-extrabold transition-all whitespace-nowrap ${
                 activeSection === tab.id
                   ? 'bg-red-600 text-white shadow-md shadow-red-600/20'
                   : 'text-zinc-400 hover:text-white hover:bg-zinc-900'
               }`}
             >
-              {tab.label}
+              <span className="sm:hidden">{tab.shortLabel}</span>
+              <span className="hidden sm:inline">{tab.label}</span>
             </button>
           ))}
         </div>

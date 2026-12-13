@@ -36,16 +36,17 @@ export const PwaUpdateBanner: React.FC = () => {
     <div
       role="alert"
       aria-live="polite"
-      className="bg-gradient-to-r from-red-950 via-zinc-900 to-red-950 border-b border-red-500/40 px-4 py-2.5 sm:py-2 text-white shadow-lg sticky top-0 z-50 flex items-center justify-between gap-3 text-xs sm:text-sm"
+      className="bg-gradient-to-r from-red-950 via-zinc-900 to-red-950 border-b border-red-500/40 px-3.5 sm:px-4 py-2 text-white shadow-lg relative z-50 flex items-center justify-between gap-2.5 text-xs sm:text-sm"
     >
-      <div className="flex items-center space-x-2.5 min-w-0">
+      <div className="flex items-center space-x-2 min-w-0">
         <span className="p-1.5 rounded-lg bg-red-600/30 text-red-400 shrink-0">
-          <Sparkles className="w-4 h-4 animate-pulse" />
+          <Sparkles className="w-3.5 h-3.5 animate-pulse" />
         </span>
         <div className="truncate">
-          <span className="font-bold text-white">¡Nueva versión de GymScience lista!</span>
-          <span className="text-zinc-300 ml-1.5 hidden sm:inline">
-            Actualizá para disfrutar de las últimas mejoras y algoritmos sin perder tus datos.
+          <span className="font-bold text-white sm:hidden">¡Nueva versión lista!</span>
+          <span className="font-bold text-white hidden sm:inline">¡Nueva versión de GymScience lista!</span>
+          <span className="text-zinc-300 ml-1.5 hidden md:inline">
+            Actualizá para disfrutar de las últimas mejoras sin perder tus datos.
           </span>
         </div>
       </div>

@@ -540,7 +540,7 @@ export const AIRoutineWizardPage: React.FC<AIRoutineWizardPageProps> = ({
           {/* 4. Nivel de Experiencia */}
           <div className="space-y-3">
             <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider">4. Nivel de Experiencia en Gimnasio</label>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
               {[
                 { id: 'principiante' as ExperienceLevel, title: 'Principiante', sub: '< 1 año constante' },
                 { id: 'intermedio' as ExperienceLevel, title: 'Intermedio', sub: '1 a 3 años entrenando' },

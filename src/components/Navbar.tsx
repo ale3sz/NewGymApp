@@ -192,19 +192,19 @@ export const Navbar: React.FC<NavbarProps> = ({
                   ) : (
                     <span
                       title="Almacenamiento en el dispositivo: 100% privado y sin requerir cuentas"
-                      className="hidden sm:flex items-center space-x-1 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[10px] font-medium px-2 py-0.5 rounded-full"
+                      className="hidden sm:flex items-center space-x-1 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[10px] font-medium px-2 py-0.5 rounded-full whitespace-nowrap shrink-0"
                     >
-                      <HardDrive className="w-2.5 h-2.5" />
-                      <span className="hidden md:inline">Local-First</span>
+                      <HardDrive className="w-2.5 h-2.5 shrink-0" />
+                      <span className="hidden xl:inline">Local-First</span>
                     </span>
                   )}
                 </div>
-                <p className="text-[11px] text-zinc-400 -mt-0.5 hidden sm:block">Entrenamiento Basado en Evidencia</p>
+                <p className="text-[11px] text-zinc-400 -mt-0.5 hidden sm:block whitespace-nowrap">Entrenamiento Basado en Evidencia</p>
               </div>
             </div>
 
             {/* Desktop Navigation */}
-            <nav className="hidden lg:flex items-center space-x-1">
+            <nav className="hidden lg:flex items-center space-x-0.5 xl:space-x-1">
               {navItems.map((item) => {
                 const Icon = item.icon;
                 const isActive = currentTab === item.id;
@@ -212,7 +212,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <button
                     key={item.id}
                     onClick={() => onSelectTab(item.id)}
-                    className={`relative flex items-center space-x-1.5 px-2.5 py-1.5 xl:px-3 xl:py-2 rounded-lg text-xs xl:text-sm font-medium transition-all ${
+                    className={`relative flex items-center space-x-1.5 px-2 py-1.5 xl:px-3 xl:py-2 rounded-lg text-xs xl:text-sm font-medium whitespace-nowrap shrink-0 transition-all ${
                       isActive
                         ? 'bg-red-500/15 text-red-400 border border-red-500/30 shadow-sm'
                         : item.highlight
@@ -220,10 +220,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                         : 'text-zinc-300 hover:bg-zinc-800 hover:text-white'
                     }`}
                   >
-                    <Icon className={`w-4 h-4 ${isActive ? 'text-red-400' : item.highlight ? 'text-amber-400' : 'text-zinc-400'}`} />
+                    <Icon className={`w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0 ${isActive ? 'text-red-400' : item.highlight ? 'text-amber-400' : 'text-zinc-400'}`} />
                     <span>{item.label}</span>
                     {item.badge && (
-                      <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+                      <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse shrink-0" />
                     )}
                   </button>
                 );
