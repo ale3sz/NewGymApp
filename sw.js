@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gymscience-pwa-v21';
+const CACHE_NAME = 'gymscience-pwa-v22';
 
 self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') {
@@ -19,21 +19,21 @@ const PRECACHE_URLS = [
   "./brand/pull.jpg",
   "./brand/legs.jpg",
   "./assets/ai-coach-BaDFsuB2.jpg",
-  "./assets/AIRoutineWizardPage-9jukHXTC.js",
-  "./assets/BodyEvolutionPage-pl5H-2X_.js",
-  "./assets/EquipmentPage-BXvYnHnS.js",
+  "./assets/AIRoutineWizardPage-BhQj4C7h.js",
+  "./assets/BodyEvolutionPage-B2NiC6UQ.js",
+  "./assets/EquipmentPage-Oc0F8x0h.js",
   "./assets/exercise-catalog-C4wZz4Mo.js",
   "./assets/exerciseMedia-CAFrdPpF.js",
-  "./assets/index-DCeB_Zwz.css",
-  "./assets/index-tDTj7DEg.js",
+  "./assets/index-C6aVbZtj.css",
+  "./assets/index-CsxLo3_K.js",
   "./assets/legs-BTfweprC.jpg",
   "./assets/logo-BW2HQPuH.jpg",
   "./assets/lucide-DmNEONvi.js",
-  "./assets/ProgressPage-ClKWOc-J.js",
+  "./assets/ProgressPage-B5y7FXmx.js",
   "./assets/pull-CIWABeua.jpg",
   "./assets/push-CK5mTCGN.jpg",
   "./assets/routine-ai-engine-FpFl_jWw.js",
-  "./assets/RoutinesPage-BHxYWzxb.js",
+  "./assets/RoutinesPage-BqBxKN5K.js",
   "./assets/vendor-CAH2-Xdv.js"
 ];
 
