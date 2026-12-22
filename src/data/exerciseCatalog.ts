@@ -362,6 +362,7 @@ const RAW_EXERCISE_CATALOG: CatalogExercise[] = [
   { id: 'extension_triceps_suelo_casa', name: 'Extensión de Tríceps en Suelo / Contra Mesa', primaryMuscle: 'triceps', category: 'corporal', baseMovement: 'Extensión por encima de la cabeza' },
   { id: 'sentadilla_peso_corporal', name: 'Sentadilla Profunda (Peso Corporal / Mochila)', primaryMuscle: 'cuadriceps', category: 'corporal', baseMovement: 'Sentadilla' },
   { id: 'sentadilla_sissy_casa', name: 'Sentadilla Sissy Apoyado (Recto Femoral)', primaryMuscle: 'cuadriceps', category: 'corporal', baseMovement: 'Extensión de rodilla' },
+  { id: 'hiit_colchoneta_silencioso', name: 'HIIT Silencioso en Colchoneta (Opcional 12 min)', primaryMuscle: 'cardio', category: 'corporal', baseMovement: 'Cardio HIIT', movementPattern: 'core_flexion' },
   { id: 'rdl_unilateral_corporal', name: 'Peso Muerto Rumano a 1 Pierna (RDL Casa)', primaryMuscle: 'femorales', category: 'corporal', baseMovement: 'Peso muerto rumano' },
   { id: 'gemelos_escalon_corporal', name: 'Elevación de Talones a 1 Pierna en Escalón', primaryMuscle: 'pantorrillas', category: 'corporal', baseMovement: 'Elevación de talones de pie' }
 ];

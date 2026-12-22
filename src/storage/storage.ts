@@ -28,7 +28,7 @@ const ACTIVE_ROUTINE_KEY = 'gymscience_active_routine';
 const EQUIPMENT_KEY = 'gymscience_equipment';
 const CUSTOM_CATALOG_KEY = 'gymscience_custom_catalog';
 export const SCHEMA_VERSION_KEY = 'gymscience_schema_version';
-export const CURRENT_SCHEMA_VERSION = 3;
+export const CURRENT_SCHEMA_VERSION = 4;
 export const AUTO_BACKUP_KEY = 'gymscience_auto_backup';
 export const EXERCISE_STEP_PREFERENCES_KEY = 'gymscience_exercise_weight_steps';
 export const EXERCISE_GOAL_PREFERENCES_KEY = 'gymscience_exercise_goals';
@@ -587,10 +587,11 @@ export function runStorageMigrations(): void {
           const routines: Routine[] = JSON.parse(rawRoutines);
           let changed = false;
           const migratedRoutines = routines.map(r => {
-            if (currentVersion < 3 && r.id === MI_RUTINA_PPL_OPTIMIZADA.id) {
+            if (currentVersion < 4 && r.id === MI_RUTINA_PPL_OPTIMIZADA.id) {
               changed = true;
               return {
                 ...r,
+                name: MI_RUTINA_PPL_OPTIMIZADA.name,
                 description: MI_RUTINA_PPL_OPTIMIZADA.description,
                 days: MI_RUTINA_PPL_OPTIMIZADA.days.map(d => ({
                   ...d,

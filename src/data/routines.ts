@@ -301,8 +301,8 @@ export const fiveDaySplit: WorkoutDay[] = [
 export const myCustomPplSplit: WorkoutDay[] = [
   {
     id: 'custom_push_1',
-    name: 'Lunes – Push 1 (Fuerza Press Plano + Pecho/Tríceps)',
-    description: 'Press plano enfoque fuerza (3-6 reps), press inclinado, aperturas, laterales y tríceps optimizado (2+2 series).',
+    name: 'Lunes – Día 1: Fuerza Banca + Pecho Superior + Lateral',
+    description: 'Press plano fuerza (3-6 reps), inclinado en Multipower/barra para superar el tope de 21.5 kg, aperturas, laterales, tríceps y HIIT silencioso opcional.',
     exercises: [
       {
         id: 'press_plano_barra',
@@ -317,26 +317,27 @@ export const myCustomPplSplit: WorkoutDay[] = [
         restSeconds: 210
       },
       {
-        id: 'press_inclinado_mancuernas',
-        name: 'Press Inclinado con Mancuernas',
+        id: 'press_inclinado_smith',
+        name: 'Press Inclinado 30° en Multipower (o Barra)',
+        primaryMuscle: 'pecho',
+        category: 'smith',
+        goal: 'hipertrofia',
+        targetSets: 3,
+        targetRepsMin: 6,
+        targetRepsMax: 10,
+        targetRIR: 1,
+        notes: 'Banco a ~30° y omóplatos clavados. Permite seguir subiendo kilos sin el tope de mancuernas de 21.5 kg.'
+      },
+      {
+        id: 'aperturas_mancuernas',
+        name: 'Aperturas con Mancuernas (Estiramiento Profundo)',
         primaryMuscle: 'pecho',
         category: 'mancuerna',
         goal: 'hipertrofia',
-        targetSets: 3,
-        targetRepsMin: 8,
-        targetRepsMax: 10,
-        targetRIR: 1
-      },
-      {
-        id: 'aperturas_polea',
-        name: 'Aperturas en Polea',
-        primaryMuscle: 'pecho',
-        category: 'polea',
-        goal: 'hipertrofia',
-        targetSets: 3,
+        targetSets: 2,
         targetRepsMin: 10,
-        targetRepsMax: 12,
-        targetRIR: 0
+        targetRepsMax: 14,
+        targetRIR: 1
       },
       {
         id: 'elevaciones_laterales_mancuernas',
@@ -346,43 +347,46 @@ export const myCustomPplSplit: WorkoutDay[] = [
         goal: 'hipertrofia',
         targetSets: 3,
         targetRepsMin: 12,
-        targetRepsMax: 15,
+        targetRepsMax: 16,
         targetRIR: 0
       },
       {
         id: 'pushdown_cuerda',
-        name: 'Extensión de Codo en Polea (Tríceps)',
+        name: 'Extensión de Codo en Polea (Cuerda)',
         primaryMuscle: 'triceps',
         category: 'polea',
         goal: 'hipertrofia',
         targetSets: 2,
-        targetRepsMin: 10,
+        targetRepsMin: 8,
         targetRepsMax: 12,
         targetRIR: 0
       },
       {
-        id: 'extension_overhead_mancuerna',
-        name: 'Extensión Trasnuca con Mancuerna',
-        primaryMuscle: 'triceps',
-        category: 'mancuerna',
+        id: 'hiit_colchoneta_silencioso',
+        name: '🔥 [OPCIONAL 12 min] HIIT Silencioso Colchoneta',
+        primaryMuscle: 'cardio',
+        category: 'corporal',
         goal: 'hipertrofia',
-        targetSets: 2,
-        targetRepsMin: 8,
-        targetRepsMax: 10,
-        targetRIR: 1
+        targetSets: 3,
+        targetRepsMin: 12,
+        targetRepsMax: 15,
+        targetRIR: 1,
+        notes: '3 vueltas sin saltar (40s continuo / 20s aire): 1) Mountain Climbers 2) Bicicleta Abdominal 3) Paso del Oso corto en colchoneta 4) Giros Rusos o Tijeras.'
       }
     ]
   },
   {
     id: 'custom_pull_1',
-    name: 'Martes – Pull 1 (Dorsal + Remo en Punta + Bíceps)',
-    description: 'Jalón con estribo, remo en punta (landmine), deltoides posterior en banco, banco Scott y martillo.',
+    name: 'Martes – Día 2: Pull Completo (Amplitud V + Bíceps + Abdomen 1)',
+    description: '4 series de jalón para amplitud en V, remo en punta pesado, hombro trasero, banco Scott en máquina y abdomen declinado.',
     exercises: [
       {
-        id: 'jalon_unilateral_polea',
-        name: 'Jalón al Pecho Unilateral con Estribo',
+        id: 'jalon_pecho_barra',
+        name: 'Jalón al Pecho con Barra Larga',
         primaryMuscle: 'espalda',
         category: 'polea',
+        goal: 'hipertrofia',
+        targetSets: 4,
         targetRepsMin: 8,
         targetRepsMax: 10,
         targetRIR: 1
@@ -392,15 +396,20 @@ export const myCustomPplSplit: WorkoutDay[] = [
         name: 'Remo en Punta / Landmine Row (Codos pegados)',
         primaryMuscle: 'espalda',
         category: 'barra',
+        goal: 'hipertrofia',
+        targetSets: 3,
         targetRepsMin: 8,
         targetRepsMax: 10,
-        targetRIR: 1
+        targetRIR: 1,
+        notes: 'Secar bien el agarre o usar straps para que no limite el antebrazo.'
       },
       {
         id: 'pajaros_mancuernas',
         name: 'Hombro Trasero en Banco Inclinado',
         primaryMuscle: 'hombros',
         category: 'mancuerna',
+        goal: 'hipertrofia',
+        targetSets: 2,
         targetRepsMin: 12,
         targetRepsMax: 15,
         targetRIR: 0
@@ -410,61 +419,41 @@ export const myCustomPplSplit: WorkoutDay[] = [
         name: 'Banco Scott en Máquina para Bíceps',
         primaryMuscle: 'biceps',
         category: 'maquina',
+        goal: 'hipertrofia',
+        targetSets: 3,
         targetRepsMin: 8,
         targetRepsMax: 10,
         targetRIR: 0
       },
       {
-        id: 'curl_martillo_mancuernas',
-        name: 'Curl Martillo con Mancuernas',
-        primaryMuscle: 'biceps',
-        category: 'mancuerna',
+        id: 'crunch_disco',
+        name: 'Abdomen Declinado con Disco Trasnuca',
+        primaryMuscle: 'abdomen',
+        category: 'corporal',
+        goal: 'hipertrofia',
+        targetSets: 3,
         targetRepsMin: 10,
-        targetRepsMax: 12,
-        targetRIR: 0
+        targetRepsMax: 14,
+        targetRIR: 0,
+        notes: 'Enroscar columna acercando costillas a la pelvis, sin empujar el cuello.'
       }
     ]
   },
   {
     id: 'custom_legs',
-    name: 'Miércoles – Legs (Pierna Completa)',
-    description: 'Prensa 45, peso muerto rumano (RDL), extensiones de rodilla, curl femoral, sentadilla con mancuerna y gemelos.',
+    name: 'Miércoles – Día 3: Pierna Efectiva (o Fútbol)',
+    description: 'Prensa 45°, sentadilla búlgara (sin peso muerto), curl femoral, extensión de rodilla y gemelos con pausa en estiramiento.',
     exercises: [
       {
         id: 'prensa_inclinada',
         name: 'Prensa Inclinada 45°',
         primaryMuscle: 'cuadriceps',
         category: 'maquina',
+        goal: 'hipertrofia',
+        targetSets: 3,
         targetRepsMin: 8,
-        targetRepsMax: 10,
+        targetRepsMax: 11,
         targetRIR: 1
-      },
-      {
-        id: 'rdl_mancuernas',
-        name: 'Peso Muerto Rumano con Mancuernas o Barra (RDL)',
-        primaryMuscle: 'femorales',
-        category: 'mancuerna',
-        targetRepsMin: 8,
-        targetRepsMax: 10,
-        targetRIR: 2
-      },
-      {
-        id: 'extension_maquina',
-        name: 'Extensión de Rodilla en Máquina',
-        primaryMuscle: 'cuadriceps',
-        category: 'maquina',
-        targetRepsMin: 10,
-        targetRepsMax: 12,
-        targetRIR: 0
-      },
-      {
-        id: 'curl_femoral_acostado',
-        name: 'Curl de Femoral en Máquina',
-        primaryMuscle: 'femorales',
-        category: 'maquina',
-        targetRepsMin: 10,
-        targetRepsMax: 12,
-        targetRIR: 0
       },
       {
         id: 'bulgara_mancuernas',
@@ -472,39 +461,52 @@ export const myCustomPplSplit: WorkoutDay[] = [
         primaryMuscle: 'cuadriceps',
         category: 'mancuerna',
         goal: 'hipertrofia',
-        targetSets: 2,
+        targetSets: 3,
         targetRepsMin: 8,
         targetRepsMax: 10,
-        targetRIR: 1
+        targetRIR: 1,
+        notes: 'Leve inclinación de torso adelante para activar cuádriceps y glúteo sin cargar lumbares.'
       },
       {
-        id: 'gemelos_pie_mancuernas',
-        name: 'Elevación de Talones (Gemelos / En Prensa)',
-        primaryMuscle: 'pantorrillas',
-        category: 'mancuerna',
+        id: 'curl_femoral_acostado',
+        name: 'Curl de Femoral en Máquina',
+        primaryMuscle: 'femorales',
+        category: 'maquina',
         goal: 'hipertrofia',
         targetSets: 3,
-        targetRepsMin: 12,
-        targetRepsMax: 15,
+        targetRepsMin: 10,
+        targetRepsMax: 12,
         targetRIR: 0
       },
       {
-        id: 'crunch_polea',
-        name: 'Crunch en Polea Alta con Cuerda (Abdomen)',
-        primaryMuscle: 'abdomen',
-        category: 'polea',
+        id: 'extension_maquina',
+        name: 'Extensión de Rodilla en Máquina',
+        primaryMuscle: 'cuadriceps',
+        category: 'maquina',
+        goal: 'hipertrofia',
+        targetSets: 2,
+        targetRepsMin: 10,
+        targetRepsMax: 12,
+        targetRIR: 0
+      },
+      {
+        id: 'gemelos_pie_maquina',
+        name: 'Elevación de Talones de Pie en Máquina',
+        primaryMuscle: 'pantorrillas',
+        category: 'maquina',
         goal: 'hipertrofia',
         targetSets: 3,
         targetRepsMin: 10,
         targetRepsMax: 15,
-        targetRIR: 1
+        targetRIR: 0,
+        notes: 'Pies derechos estables y 1 segundo de pausa abajo eliminando el rebote.'
       }
     ]
   },
   {
     id: 'custom_push_2',
-    name: 'Jueves – Push 2 (Fuerza Hombros + Pecho/Tríceps)',
-    description: 'Press militar de pie en fuerza (4-6 reps) para empuje vertical real, press inclinado, press plano con mancuernas, laterales y tríceps optimizado.',
+    name: 'Jueves – Día 4: Fuerza Militar + Brazos Frescos & Dorsal',
+    description: 'Press militar de pie en fuerza (meta <55 kg), frecuencia 2 garantizada de dorsal y superseries dedicadas de brazos y hombro lateral.',
     exercises: [
       {
         id: 'press_militar_barra',
@@ -512,143 +514,150 @@ export const myCustomPplSplit: WorkoutDay[] = [
         primaryMuscle: 'hombros',
         category: 'barra',
         goal: 'fuerza',
-        targetSets: 4,
+        targetSets: 3,
         targetRepsMin: 4,
         targetRepsMax: 6,
         targetRIR: 2,
-        restSeconds: 210
+        restSeconds: 210,
+        notes: 'Calentar manguito 2 min antes. Glúteos y abdomen trabados al 100% para proteger lumbar.'
       },
       {
-        id: 'press_inclinado_mancuernas',
-        name: 'Press Inclinado con Mancuernas',
-        primaryMuscle: 'pecho',
-        category: 'mancuerna',
-        goal: 'hipertrofia',
-        targetSets: 3,
-        targetRepsMin: 8,
-        targetRepsMax: 10,
-        targetRIR: 1
-      },
-      {
-        id: 'press_plano_mancuernas',
-        name: 'Press Plano con Mancuernas',
-        primaryMuscle: 'pecho',
-        category: 'mancuerna',
-        goal: 'hipertrofia',
-        targetSets: 3,
-        targetRepsMin: 8,
-        targetRepsMax: 10,
-        targetRIR: 1
-      },
-      {
-        id: 'aperturas_polea',
-        name: 'Aperturas en Polea',
-        primaryMuscle: 'pecho',
+        id: 'jalon_agarre_neutro',
+        name: 'Jalón al Pecho Agarre Neutro / Cerrado (Frecuencia 2 Dorsal)',
+        primaryMuscle: 'espalda',
         category: 'polea',
         goal: 'hipertrofia',
-        targetSets: 2,
-        targetRepsMin: 10,
+        targetSets: 3,
+        targetRepsMin: 8,
         targetRepsMax: 12,
-        targetRIR: 0
+        targetRIR: 1
+      },
+      {
+        id: 'extension_overhead_mancuerna',
+        name: 'Extensión Trasnuca con Mancuerna (Biserie Brazos 1A)',
+        primaryMuscle: 'triceps',
+        category: 'mancuerna',
+        goal: 'hipertrofia',
+        targetSets: 3,
+        targetRepsMin: 8,
+        targetRepsMax: 12,
+        targetRIR: 1,
+        supersetGroupId: 'ss_brazos_1',
+        supersetType: 'biserie',
+        supersetOrder: 1,
+        supersetTransitionSeconds: 15
+      },
+      {
+        id: 'curl_barra_ez',
+        name: 'Curl de Bíceps con Barra Z o Recta (Biserie Brazos 1B)',
+        primaryMuscle: 'biceps',
+        category: 'barra',
+        goal: 'hipertrofia',
+        targetSets: 3,
+        targetRepsMin: 8,
+        targetRepsMax: 12,
+        targetRIR: 1,
+        supersetGroupId: 'ss_brazos_1',
+        supersetType: 'biserie',
+        supersetOrder: 2,
+        supersetTransitionSeconds: 90
+      },
+      {
+        id: 'pushdown_barra_recta',
+        name: 'Pushdown Tríceps Barra Recta Pesado (Biserie 2A)',
+        primaryMuscle: 'triceps',
+        category: 'polea',
+        goal: 'hipertrofia',
+        targetSets: 3,
+        targetRepsMin: 8,
+        targetRepsMax: 12,
+        targetRIR: 0,
+        supersetGroupId: 'ss_brazos_2',
+        supersetType: 'biserie',
+        supersetOrder: 1,
+        supersetTransitionSeconds: 15
       },
       {
         id: 'elevaciones_laterales_mancuernas',
-        name: 'Elevaciones Laterales con Mancuernas',
+        name: 'Elevaciones Laterales con Mancuernas (Biserie 2B)',
         primaryMuscle: 'hombros',
         category: 'mancuerna',
         goal: 'hipertrofia',
         targetSets: 3,
         targetRepsMin: 12,
+        targetRepsMax: 16,
+        targetRIR: 0,
+        supersetGroupId: 'ss_brazos_2',
+        supersetType: 'biserie',
+        supersetOrder: 2,
+        supersetTransitionSeconds: 75
+      },
+      {
+        id: 'hiit_colchoneta_silencioso',
+        name: '🔥 [OPCIONAL 12 min] HIIT Silencioso Colchoneta',
+        primaryMuscle: 'cardio',
+        category: 'corporal',
+        goal: 'hipertrofia',
+        targetSets: 3,
+        targetRepsMin: 12,
         targetRepsMax: 15,
-        targetRIR: 0
-      },
-      {
-        id: 'extension_overhead_mancuerna',
-        name: 'Extensión Trasnuca (Cabeza Larga Tríceps)',
-        primaryMuscle: 'triceps',
-        category: 'mancuerna',
-        goal: 'hipertrofia',
-        targetSets: 2,
-        targetRepsMin: 10,
-        targetRepsMax: 12,
-        targetRIR: 0
-      },
-      {
-        id: 'pushdown_barra_recta',
-        name: 'Extensión de Codo en Polea (Pushdown)',
-        primaryMuscle: 'triceps',
-        category: 'polea',
-        goal: 'hipertrofia',
-        targetSets: 2,
-        targetRepsMin: 10,
-        targetRepsMax: 12,
-        targetRIR: 0
+        targetRIR: 1,
+        notes: '3 vueltas sin saltar (40s continuo / 20s aire): 1) Mountain Climbers 2) Bicicleta Abdominal 3) Paso del Oso corto en colchoneta 4) Giros Rusos o Tijeras.'
       }
     ]
   },
   {
     id: 'custom_pull_2',
-    name: 'Viernes – Pull 2 (Espalda sin Carga Lumbar + Bíceps + Core)',
-    description: 'Remo con mancuerna apoyado (cuida el lumbar tras Legs), jalón barra larga, deltoides posterior, bíceps y abdomen.',
+    name: 'Viernes – Día 5 (Bonus): V-Taper + Pecho Superior + Abdomen 2',
+    description: 'Sesión estética rápida sin carga lumbar: pecho superior controlado, espalda alta, frecuencia 3 de laterales, braquial, abdomen y HIIT opcional.',
     exercises: [
       {
-        id: 'remo_mancuernas',
-        name: 'Remo con Mancuerna a 1 Mano (Apoyado en Banco)',
-        primaryMuscle: 'espalda',
+        id: 'press_inclinado_mancuernas',
+        name: 'Press Inclinado 30° con Mancuernas',
+        primaryMuscle: 'pecho',
         category: 'mancuerna',
         goal: 'hipertrofia',
         targetSets: 3,
-        targetRepsMin: 8,
-        targetRepsMax: 10,
+        targetRepsMin: 10,
+        targetRepsMax: 14,
         targetRIR: 1
       },
       {
-        id: 'jalon_pecho_barra',
-        name: 'Jalón al Pecho con Barra Larga',
+        id: 'remo_alto_polea',
+        name: 'Remo Alto en Polea (Espalda Alta / Deltoide Posterior)',
         primaryMuscle: 'espalda',
         category: 'polea',
         goal: 'hipertrofia',
         targetSets: 3,
-        targetRepsMin: 8,
-        targetRepsMax: 10,
+        targetRepsMin: 10,
+        targetRepsMax: 13,
         targetRIR: 1
       },
       {
-        id: 'pajaros_mancuernas',
-        name: 'Hombro Trasero en Banco Inclinado',
+        id: 'elevaciones_laterales_mancuernas',
+        name: 'Elevaciones Laterales Estrictas (Pausa 1s Arriba - Frec. 3)',
         primaryMuscle: 'hombros',
         category: 'mancuerna',
         goal: 'hipertrofia',
         targetSets: 3,
         targetRepsMin: 12,
         targetRepsMax: 15,
-        targetRIR: 0
-      },
-      {
-        id: 'curl_inclinado_mancuernas',
-        name: 'Curl en Banco Inclinado con Mancuernas (Cabeza Larga)',
-        primaryMuscle: 'biceps',
-        category: 'mancuerna',
-        goal: 'hipertrofia',
-        targetSets: 3,
-        targetRepsMin: 8,
-        targetRepsMax: 10,
-        targetRIR: 0
+        targetRIR: 1
       },
       {
         id: 'curl_martillo_mancuernas',
-        name: 'Curl Martillo con Mancuernas',
+        name: 'Curl Martillo con Mancuernas (Controlado)',
         primaryMuscle: 'biceps',
         category: 'mancuerna',
         goal: 'hipertrofia',
-        targetSets: 3,
-        targetRepsMin: 10,
-        targetRepsMax: 12,
+        targetSets: 2,
+        targetRepsMin: 12,
+        targetRepsMax: 16,
         targetRIR: 0
       },
       {
         id: 'elevacion_piernas_colgado',
-        name: 'Elevación de Piernas Colgado (Abdomen)',
+        name: 'Elevación de Piernas Colgado (o Declinado - Abdomen 2)',
         primaryMuscle: 'abdomen',
         category: 'corporal',
         goal: 'hipertrofia',
@@ -656,6 +665,18 @@ export const myCustomPplSplit: WorkoutDay[] = [
         targetRepsMin: 10,
         targetRepsMax: 15,
         targetRIR: 1
+      },
+      {
+        id: 'hiit_colchoneta_silencioso',
+        name: '🔥 [OPCIONAL 12 min] HIIT Silencioso Colchoneta',
+        primaryMuscle: 'cardio',
+        category: 'corporal',
+        goal: 'hipertrofia',
+        targetSets: 3,
+        targetRepsMin: 12,
+        targetRepsMax: 15,
+        targetRIR: 1,
+        notes: '3 vueltas sin saltar (40s continuo / 20s aire): 1) Mountain Climbers 2) Bicicleta Abdominal 3) Paso del Oso corto en colchoneta 4) Giros Rusos o Tijeras.'
       }
     ]
   }
@@ -670,8 +691,8 @@ function deepCloneDays(days: WorkoutDay[]): WorkoutDay[] {
 
 export const MI_RUTINA_PPL_OPTIMIZADA: Routine = {
   id: 'mi_rutina_ppl_optimizada',
-  name: 'Mi Rutina Optimizada (PPL + Push/Pull)',
-  description: 'Rutina personalizada de 5 días adaptada a tu equipamiento: sin polea baja, con remo en punta (landmine), bíceps y tríceps completos y progresión medible.',
+  name: 'Sistema 4+1: Fuerza + V-Taper + Brazos',
+  description: 'Rutina personalizada 4+1 (40-45 min): Fuerza Banca y Militar, día dedicado de brazos + dorsal, progresión adaptada a tu gym y HIIT silencioso opcional.',
   days: deepCloneDays(myCustomPplSplit),
   isFavorite: true,
   createdAt: '2026-01-01T00:00:00.000Z'
